@@ -1,0 +1,1264 @@
+
+/* ============================================================================
+ * snell-glass.css v11 — Airy optical liquid-glass surface system (+ smoked/orb, clone/webgl layers, morph rim)
+ *
+ * Includes:
+ *   - Per-instance Snell refraction filter integration
+ *   - Concentric corner radius law
+ *   - Layered optical substrate, rim and content
+ *   - Architectural backdrops
+ *   - Accessibility and reduced-capability fallbacks
+ *
+ * ANTI-SLOP RULES:
+ *   1. No uniform 1px borders around glass cards, inputs or rows.
+ *   2. Inner radius = max(6px, outer radius - padding).
+ *   3. Inner rows carry zero wireframe strokes.
+ *   4. Backdrops use crisp geometry, not blurry gradient blobs.
+ * ========================================================================== */
+
+:root {
+  /* Global light and motion */
+  --lg-light-angle: 135deg;
+  --lg-phase: 0s;
+  --lg-focus: #6ab0ff;
+
+  --lg-ease-expand: cubic-bezier(0.34, 1.36, 0.42, 1);
+  --lg-ease-settle: cubic-bezier(0.36, 0, 0.18, 1);
+
+  /* Concentric corner law */
+  --lg-radius-card: 20px;
+  --lg-pad: 12px;
+  --lg-radius-inner: max(6px, calc(var(--lg-radius) - var(--lg-pad)));
+  --lg-radius-chip: 6px;
+
+  /* Material axes */
+  --lg-radius: var(--lg-radius-card);
+  --lg-frost: 28px;
+  --lg-sat: 190%;
+  --lg-bright: 1.08;
+  --lg-tint: rgb(8 10 16 / 44%);
+  --lg-liquid: 0;
+  --lg-hold: 0;
+
+  /* Refraction defaults: ordinary backdrop-filter fallback */
+  --lg-refract-filter:
+    blur(var(--lg-frost))
+    saturate(var(--lg-sat))
+    brightness(var(--lg-bright));
+
+  --lg-refract-rgb-filter: var(--lg-refract-filter);
+}
+
+/* Hidden SVG filter container — do not use display:none */
+.lg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+ * 1. Architectural backdrops
+ * ========================================================================== */
+
+.lg-stage--dark-studio {
+  background: #060608;
+  color: #f4f6fb;
+}
+
+.lg-stage--dark-beams {
+  background-color: #04050a;
+  background-image:
+    linear-gradient(
+      128deg,
+      transparent 0% 18%,
+      rgb(225 242 255 / 88%) 18.2% 18.45%,
+      transparent 18.7% 28%,
+      rgb(12 92 255 / 92%) 28.1% 31.2%,
+      rgb(88 214 255 / 88%) 31.2% 31.8%,
+      transparent 32% 45%,
+      rgb(190 228 255 / 72%) 45.1% 45.3%,
+      transparent 45.5% 58%,
+      rgb(8 72 248 / 95%) 58.1% 63.4%,
+      rgb(64 198 255 / 85%) 63.4% 64.2%,
+      transparent 64.5% 78%,
+      rgb(14 108 255 / 78%) 78.1% 81%,
+      transparent 81.3% 100%
+    );
+  color: #f4f6fb;
+}
+
+.lg-stage--light-grid {
+  background-color: #eef1f6;
+  background-image:
+    linear-gradient(to right, rgb(18 32 58 / 15%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(18 32 58 / 15%) 1px, transparent 1px),
+    linear-gradient(to right, rgb(18 32 58 / 8%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(18 32 58 / 8%) 1px, transparent 1px);
+  background-size:
+    96px 96px,
+    96px 96px,
+    24px 24px,
+    24px 24px;
+  color: #0d1522;
+}
+
+/* ==========================================================================
+ * 2. Universal optical surface
+ * ========================================================================== */
+
+.lg-surface {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--lg-radius);
+  border: 0;
+  /* Never transition transform on the backdrop-filter host; animate .lg-content instead. */
+
+  /* These can be overridden per attached surface by JavaScript. */
+  --lg-refract-filter:
+    blur(var(--lg-frost))
+    saturate(var(--lg-sat))
+    brightness(var(--lg-bright));
+
+  --lg-refract-rgb-filter: var(--lg-refract-filter);
+}
+
+.lg-substrate,
+.lg-clone-viewport,
+.lg-morph-rim,
+.lg-snell-rim,
+.lg-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* L1: Optical substrate */
+.lg-substrate {
+  z-index: 0;
+  overflow: hidden;
+  background: var(--lg-tint);
+
+  /*
+   * The JS engine can override these variables with unique per-instance
+   * SVG filter URLs. If no filter is attached, ordinary blur is used.
+   */
+  -webkit-backdrop-filter: blur(var(--lg-frost)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
+  backdrop-filter: blur(var(--lg-frost)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
+  -webkit-backdrop-filter: var(--lg-refract-filter);
+  backdrop-filter: var(--lg-refract-filter);
+
+  /* Feather-soft exterior elevation + single 0.5px specular hairline (v10 airy weight) */
+  box-shadow:
+    0 14px 36px rgb(0 0 0 / 26%),
+    0 2px 8px rgb(0 0 0 / 12%),
+    inset 0 0.5px 0 rgb(255 255 255 / 12%);
+}
+
+/* Optional chromatic refraction mode */
+.lg-surface.is-rgb .lg-substrate {
+  -webkit-backdrop-filter: blur(var(--lg-frost)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
+  backdrop-filter: blur(var(--lg-frost)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
+  -webkit-backdrop-filter: var(--lg-refract-rgb-filter);
+  backdrop-filter: var(--lg-refract-rgb-filter);
+}
+
+
+/* L0b: Tier-3 WebGL1 full-bleed hero lens canvas */
+.lg-webgl-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* L1b: Tier-2 position-matched clone refraction viewport (Blink/Chromium-safe) */
+.lg-clone-viewport {
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.lg-clone-inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Suppress duplicate backdrop-filter when Tier-2 clone already refracts the scene */
+.lg-surface.is-clone-refraction > .lg-substrate {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* L2a: Native DPR canvas specular rim for continuously morphing pills */
+.lg-morph-rim {
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* L2b: Snell-ray-traced meniscus overlay (static surfaces) */
+.lg-snell-rim {
+  z-index: 2;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  pointer-events: none;
+}
+
+/* L2c: CSS directional dipole Fresnel crescent (zero-JS fallback; suppressed when .lg-snell-rim is attached) */
+.lg-rim {
+  z-index: 2;
+  padding: 0.5px;
+  background: linear-gradient(
+    var(--lg-light-angle),
+    rgb(255 255 255 / 48%) 0%,
+    rgb(255 255 255 / 8%) 36%,
+    rgb(255 255 255 / 6%) 64%,
+    rgb(255 255 255 / 38%) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* Prevent double-rim stacking when JS Snell ray-traced rim is mounted */
+.lg-surface.is-snell-attached > .lg-rim,
+.lg-surface:has(> .lg-snell-rim) > .lg-rim,
+.lg-surface:has(> .lg-morph-rim) > .lg-rim {
+  opacity: 0;
+}
+
+/* L2c light-scene zero-JS fallback: diagonal white peaks fading to quiet neutral edge */
+.lg-surface--light-scene > .lg-rim {
+  background: linear-gradient(
+    var(--lg-light-angle),
+    rgb(255 255 255 / 55%) 0%,
+    rgb(18 28 48 / 12%) 34%,
+    rgb(18 28 48 / 12%) 66%,
+    rgb(255 255 255 / 45%) 100%
+  );
+}
+
+/* L3: Unfiltered content plane (safe target for hover/press/reveal transforms) */
+.lg-content {
+  position: relative;
+  z-index: 3;
+  transition: transform 220ms var(--lg-ease-settle);
+}
+
+/* ==========================================================================
+ * 3. Borderless inner rows
+ * ========================================================================== */
+
+.lg-list {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: var(--lg-pad);
+}
+
+.lg-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: max(6px, calc(var(--lg-radius) - var(--lg-pad)));
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lg-indicator {
+  position: absolute;
+  left: var(--lg-pad);
+  right: var(--lg-pad);
+  top: 0;
+  z-index: 0;
+  border-radius: max(6px, calc(var(--lg-radius) - var(--lg-pad)));
+  background: rgb(255 255 255 / 10%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 24%),
+    inset 0 -1px 0 rgb(255 255 255 / 8%);
+  pointer-events: none;
+  will-change: transform, height, width;
+}
+
+.lg-surface--light-scene .lg-indicator {
+  background: rgb(16 28 48 / 9%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 72%),
+    inset 0 -1px 0 rgb(255 255 255 / 34%);
+}
+
+.lg-kbd {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 3px 7px;
+  border-radius: var(--lg-radius-chip);
+  border: 0;
+  background: rgb(255 255 255 / 8%);
+  color: rgb(255 255 255 / 62%);
+}
+
+/* ==========================================================================
+ * 4. Material modifiers
+ * ========================================================================== */
+
+.lg-surface--backlit {
+  --lg-tint: rgb(4 6 12 / 30%);
+  --lg-frost: 14px;
+  --lg-sat: 210%;
+  --lg-bright: 1.16;
+}
+
+.lg-surface--backlit .lg-bloom {
+  position: absolute;
+  inset: -18%;
+  background: radial-gradient(
+    circle at 72% 68%,
+    rgb(58 215 255 / 38%),
+    transparent 54%
+  );
+  mix-blend-mode: screen;
+  filter: blur(22px);
+  pointer-events: none;
+}
+
+.lg-surface--light-scene {
+  --lg-tint: rgb(255 255 255 / 16%);
+  --lg-frost: 3px;
+  --lg-sat: 165%;
+  --lg-bright: 1.04;
+  color: #0d1522;
+  /* CSS 135deg gradient runs top-left -> bottom-right, matching JS lightAngleDeg: 45 */
+  --lg-light-angle: 135deg;
+}
+
+.lg-surface--light-scene .lg-substrate {
+  box-shadow:
+    0 12px 32px rgb(16 24 44 / 8%),
+    0 2px 8px rgb(16 24 44 / 4%),
+    inset 0 0.5px 0 rgb(255 255 255 / 65%);
+}
+
+/* Floating context menu / popover preset (v10 airy translucency & soft feather shadow) */
+.lg-surface--menu {
+  --lg-tint: rgb(14 16 22 / 46%);
+  --lg-frost: 14px;
+  --lg-sat: 185%;
+  --lg-bright: 1.06;
+}
+
+.lg-surface--menu .lg-substrate {
+  box-shadow:
+    0 18px 44px rgb(0 0 0 / 32%),
+    0 3px 10px rgb(0 0 0 / 16%),
+    inset 0 0.5px 0 rgb(255 255 255 / 12%);
+}
+
+.lg-surface--light-scene.lg-surface--menu {
+  --lg-tint: rgb(250 251 253 / 64%);
+  --lg-frost: 16px;
+  --lg-sat: 170%;
+  --lg-bright: 1.03;
+  color: #111827;
+}
+
+.lg-surface--light-scene.lg-surface--menu .lg-substrate {
+  box-shadow:
+    0 16px 40px rgb(16 24 44 / 10%),
+    0 3px 10px rgb(16 24 44 / 5%),
+    inset 0 0.5px 0 rgb(255 255 255 / 72%);
+}
+
+/* Floating toolbar / compact pill & circle presets (v10 airy 90deg vertical Fresnel dipole) */
+.lg-surface--toolbar,
+.lg-surface--pill,
+.lg-surface--circle {
+  --lg-tint: rgb(255 255 255 / 10%);
+  --lg-frost: 10px;
+  --lg-sat: 170%;
+  --lg-bright: 1.04;
+  --lg-light-angle: 180deg;
+}
+
+.lg-surface--pill,
+.lg-surface--circle {
+  --lg-radius: 9999px;
+}
+
+.lg-surface--toolbar .lg-substrate,
+.lg-surface--pill .lg-substrate,
+.lg-surface--circle .lg-substrate {
+  box-shadow:
+    0 8px 24px rgb(0 0 0 / 22%),
+    0 1px 4px rgb(0 0 0 / 12%),
+    inset 0 0.5px 0 rgb(255 255 255 / 10%),
+    inset 0 -0.5px 0 rgb(255 255 255 / 8%);
+}
+
+/* Zero-JS fallback for compact dark toolbar pills/circles: feather-thin vertical rims, quiet flanks */
+.lg-surface--toolbar > .lg-rim,
+.lg-surface--pill > .lg-rim,
+.lg-surface--circle > .lg-rim {
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 28%) 0%,
+    rgb(255 255 255 / 0%) 26%,
+    rgb(255 255 255 / 0%) 74%,
+    rgb(255 255 255 / 32%) 100%
+  );
+}
+
+.lg-surface--light-scene.lg-surface--toolbar,
+.lg-surface--light-scene.lg-surface--pill,
+.lg-surface--light-scene.lg-surface--circle {
+  --lg-tint: rgb(255 255 255 / 12%);
+  --lg-frost: 2.5px;
+  --lg-sat: 155%;
+  --lg-bright: 1.04;
+  --lg-light-angle: 180deg;
+  color: #0d1522;
+}
+
+.lg-surface--light-scene.lg-surface--pill,
+.lg-surface--light-scene.lg-surface--circle {
+  --lg-tint: rgb(255 255 255 / 18%);
+}
+
+/* Whisper-thin exterior lift + hairline keeps white-on-#fcfcfc pills clear without sticker weight */
+.lg-surface--light-scene.lg-surface--toolbar .lg-substrate,
+.lg-surface--light-scene.lg-surface--pill .lg-substrate,
+.lg-surface--light-scene.lg-surface--circle .lg-substrate {
+  box-shadow:
+    0 6px 18px rgb(16 24 44 / 7%),
+    0 1px 4px rgb(16 24 44 / 4%),
+    inset 0 0.5px 0 rgb(255 255 255 / 68%);
+}
+
+.lg-surface--light-scene.lg-surface--toolbar > .lg-rim,
+.lg-surface--light-scene.lg-surface--pill > .lg-rim,
+.lg-surface--light-scene.lg-surface--circle > .lg-rim {
+  background: linear-gradient(
+    180deg,
+    rgb(18 28 48 / 12%) 0%,
+    rgb(18 28 48 / 10%) 50%,
+    rgb(18 28 48 / 14%) 100%
+  );
+}
+
+
+/* ==========================================================================
+ * Smoked obsidian & floating assistant-orb presets (v11)
+ * Asymmetric vertical Beer-Lambert absorption: deep dark top band keeps
+ * white typography razor-sharp while the curved lower rim stays optically
+ * clear to show bent, magnified scene highlights with zero wireframe border.
+ * ========================================================================== */
+
+.lg-surface--smoked,
+.lg-surface--orb {
+  --lg-frost: 4px;
+  --lg-sat: 165%;
+  --lg-bright: 1.08;
+  --lg-smoke-top: rgb(6 8 14 / 72%);
+  --lg-smoke-bottom: rgb(10 14 22 / 14%);
+  --lg-tint: linear-gradient(
+    180deg,
+    var(--lg-smoke-top) 0%,
+    rgb(8 10 16 / 46%) 48%,
+    var(--lg-smoke-bottom) 100%
+  );
+  color: #f8fafc;
+}
+
+.lg-surface--orb {
+  --lg-radius: 9999px;
+}
+
+.lg-surface--smoked .lg-substrate,
+.lg-surface--orb .lg-substrate {
+  background: var(--lg-tint);
+  box-shadow:
+    0 20px 48px rgb(0 0 0 / 38%),
+    0 4px 14px rgb(0 0 0 / 20%);
+}
+
+/* Zero-wireframe fallback rim: delicate top/bottom glints, shadow flanks dissolve */
+.lg-surface--smoked > .lg-rim,
+.lg-surface--orb > .lg-rim {
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 32%) 0%,
+    rgb(255 255 255 / 0%) 24%,
+    rgb(255 255 255 / 0%) 72%,
+    rgb(255 255 255 / 26%) 100%
+  );
+}
+
+/* Whisper-thin translucent suggestion capsule inside dark smoked bars (never opaque flat pills) */
+.lg-inner-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 6%);
+  color: rgb(255 255 255 / 92%);
+  font-size: 13px;
+  line-height: 1.25;
+  cursor: pointer;
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 22%),
+    inset 0 0 0 0.5px rgb(255 255 255 / 14%);
+  transition: background-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
+}
+
+.lg-inner-pill:hover,
+:root:not([data-lg-input="pointer"]) .lg-inner-pill:focus-visible {
+  background: rgb(255 255 255 / 13%);
+  color: #ffffff;
+  outline: none;
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 32%),
+    inset 0 0 0 0.5px rgb(255 255 255 / 22%);
+}
+
+/* Grouped toolbar capsule interior layout, hover highlight & divider */
+.lg-toolbar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+}
+
+.lg-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 120ms var(--lg-ease-settle);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lg-toolbar-btn:hover {
+    background: rgb(255 255 255 / 14%);
+  }
+
+  .lg-surface--light-scene .lg-toolbar-btn:hover {
+    background: rgb(16 24 44 / 7%);
+  }
+}
+
+.lg-toolbar-btn:active {
+  transform: scale(0.94);
+}
+
+:root:not([data-lg-input="pointer"]) .lg-toolbar-btn:focus-visible {
+  outline: 2px solid var(--lg-focus);
+  outline-offset: 1px;
+}
+
+.lg-toolbar-divider {
+  width: 1px;
+  height: 15px;
+  margin: 0 2px;
+  background: rgb(255 255 255 / 18%);
+  pointer-events: none;
+}
+
+.lg-surface--light-scene .lg-toolbar-divider {
+  background: rgb(16 24 44 / 14%);
+}
+
+/* Elevated modal / sheet floating over dense text windows (prevents glass-over-glass text soup) */
+.lg-surface--elevated {
+  --lg-tint: rgb(14 16 24 / 58%);
+  --lg-frost: 20px;
+  --lg-sat: 180%;
+  --lg-bright: 1.05;
+}
+
+.lg-surface--light-scene.lg-surface--elevated {
+  --lg-tint: rgb(248 250 253 / 62%);
+  --lg-frost: 22px;
+  --lg-sat: 165%;
+  --lg-bright: 1.03;
+  color: #0d1522;
+}
+
+/* Airy modal backdrop scrim (matches native Gemini macOS ~22% veil instead of heavy blackout) */
+.lg-scrim {
+  background: rgb(16 20 28 / 22%);
+}
+
+.lg-scrim--light {
+  background: rgb(255 255 255 / 18%);
+}
+
+/* Optional ultra-clear floating pill/toolbar modifier */
+.lg-surface--clear {
+  --lg-tint: rgb(255 255 255 / 12%);
+  --lg-frost: 2px;
+  --lg-sat: 145%;
+  --lg-bright: 1.04;
+}
+
+.lg-surface--light-scene .lg-kbd {
+  background: rgb(16 28 46 / 7%);
+  color: rgb(16 28 46 / 68%);
+}
+
+/* ==========================================================================
+ * 5. Chromatic bezel
+ * ========================================================================== */
+
+.lg-bezel-chromatic {
+  position: relative;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 38% 30%,
+    #3a3d44 0%,
+    #1d1f24 62%,
+    #111317 100%
+  );
+  box-shadow:
+    0 18px 34px rgb(0 0 0 / 35%),
+    inset 0 2px 6px rgb(255 255 255 / 14%);
+}
+
+.lg-bezel-chromatic::before,
+.lg-bezel-chromatic::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: clamp(4px, 14%, 7px);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.lg-bezel-chromatic::before {
+  background: conic-gradient(
+    from 215deg,
+    rgb(255 255 255 / 94%) 0deg 34deg,
+    rgb(255 255 255 / 14%) 85deg 130deg,
+    rgb(255 255 255 / 88%) 175deg 210deg,
+    rgb(255 255 255 / 14%) 260deg 310deg,
+    rgb(255 255 255 / 94%) 325deg 360deg
+  );
+}
+
+.lg-bezel-chromatic::after {
+  background: conic-gradient(
+    from 18deg,
+    #ff9447 0deg 42deg,
+    transparent 75deg 175deg,
+    #3ad7ff 200deg 255deg,
+    transparent 295deg 360deg
+  );
+  filter: blur(1.4px);
+  opacity: 0.28;
+  animation: lg-caustic-breathe 6s ease-in-out var(--lg-phase, 0s) infinite;
+}
+
+@keyframes lg-caustic-breathe {
+  0%, 100% {
+    opacity: 0.16;
+    filter: blur(1.2px) hue-rotate(0deg);
+  }
+  50% {
+    opacity: 0.88;
+    filter: blur(1.6px) hue-rotate(18deg);
+  }
+}
+
+/* ==========================================================================
+ * 6. Split transmissive progress track
+ * ========================================================================== */
+
+.lg-track-split {
+  display: flex;
+  height: 5px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 22%);
+}
+
+.lg-track-split > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #0a84ff, #4de1ff);
+  box-shadow: 2px 0 8px rgb(77 225 255 / 45%);
+}
+
+/* ==========================================================================
+ * 7. Interactive states
+ * ========================================================================== */
+
+@media (hover: hover) and (pointer: fine) {
+
+  .lg-surface.is-hover > .lg-content {
+    transform: translateY(-1px) scale(1.012);
+  }
+}
+
+.lg-surface.is-down > .lg-content {
+  transform: translateY(1px) scale(0.97);
+  transition-duration: 80ms;
+}
+
+
+:root:not([data-lg-input="pointer"]) .lg-surface:focus-visible,
+:root:not([data-lg-input="pointer"]) .lg-row:focus-visible {
+  outline: 3px solid var(--lg-focus);
+  outline-offset: 3px;
+}
+
+.lg-surface[disabled],
+.lg-surface[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* ==========================================================================
+ * 7b. Opt-in hold-to-confirm sweep (driven by SnellGlass.bindHoldAction --lg-hold)
+ * ========================================================================== */
+
+.lg-hold-action {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.lg-hold-action::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--lg-hold-fill, rgb(255 69 58 / 46%));
+  transform-origin: left center;
+  transform: scaleX(var(--lg-hold, 0));
+  transform: scaleX(clamp(0, var(--lg-hold, 0), 1));
+  pointer-events: none;
+  z-index: 1;
+}
+
+.lg-hold-action:not(.lg-surface)::before {
+  z-index: -1;
+}
+
+.lg-hold-action.is-holding {
+  filter: brightness(1.06);
+}
+
+/* ==========================================================================
+ * 7c. Native macOS Tahoe refractive traffic-light glass jewels
+ *
+ * Physics measured from native macOS close-up & Gemini macOS window chrome:
+ *   - 14px dots, 9px gap (23px pitch => 1.64x spacing/diameter ratio)
+ *   - Lower-half caustic transmission brighter than top half (+10..+15 L)
+ *   - SIDE-ONLY (0°/180°) deep-saturated dark meniscus ring; top (270°),
+ *     bottom (90°), and diagonal (45°/135°/225°/315°) rims stay completely open
+ *   - Subtle hue-matched outer caustic bleed (never flat gray drop shadow)
+ *   - Synchronized hairline hover glyphs (close x, minimize -, zoom diagonal square)
+ * ========================================================================== */
+
+.lg-traffic-lights {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--lg-tl-size, 14px) * 0.64);
+  line-height: 0;
+}
+
+.lg-tl {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--lg-tl-size, 14px);
+  height: var(--lg-tl-size, 14px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  color: transparent;
+  transition: filter 120ms ease, transform 100ms var(--lg-ease-settle);
+}
+
+.lg-tl--close {
+  background:
+    url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20x2='1'%20y1='0'%20y2='0'%3E%3Cstop%20offset='0%25'%20stop-color='%23b40a0a'%20stop-opacity='1'/%3E%3Cstop%20offset='3%25'%20stop-color='%23b40a0a'%20stop-opacity='.72'/%3E%3Cstop%20offset='8%25'%20stop-color='%23b40a0a'%20stop-opacity='.22'/%3E%3Cstop%20offset='14%25'%20stop-color='%23b40a0a'%20stop-opacity='0'/%3E%3Cstop%20offset='86%25'%20stop-color='%23b40a0a'%20stop-opacity='0'/%3E%3Cstop%20offset='92%25'%20stop-color='%23b40a0a'%20stop-opacity='.22'/%3E%3Cstop%20offset='97%25'%20stop-color='%23b40a0a'%20stop-opacity='.72'/%3E%3Cstop%20offset='100%25'%20stop-color='%23b40a0a'%20stop-opacity='1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle%20cx='50'%20cy='50'%20r='47.5'%20fill='none'%20stroke='url(%23g)'%20stroke-width='5.0'/%3E%3C/svg%3E") center / 100% 100% no-repeat,
+    linear-gradient(180deg, #e77369 0%, #ea857b 52%, #eb9389 100%);
+  box-shadow: 0 1px 2.5px rgb(208 42 36 / 18%);
+}
+
+.lg-tl--min {
+  background:
+    url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20x2='1'%20y1='0'%20y2='0'%3E%3Cstop%20offset='0%25'%20stop-color='%23901a0a'%20stop-opacity='1'/%3E%3Cstop%20offset='3%25'%20stop-color='%23901a0a'%20stop-opacity='.72'/%3E%3Cstop%20offset='8%25'%20stop-color='%23901a0a'%20stop-opacity='.22'/%3E%3Cstop%20offset='14%25'%20stop-color='%23901a0a'%20stop-opacity='0'/%3E%3Cstop%20offset='86%25'%20stop-color='%23901a0a'%20stop-opacity='0'/%3E%3Cstop%20offset='92%25'%20stop-color='%23901a0a'%20stop-opacity='.22'/%3E%3Cstop%20offset='97%25'%20stop-color='%23901a0a'%20stop-opacity='.72'/%3E%3Cstop%20offset='100%25'%20stop-color='%23901a0a'%20stop-opacity='1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle%20cx='50'%20cy='50'%20r='47.5'%20fill='none'%20stroke='url(%23g)'%20stroke-width='5.0'/%3E%3C/svg%3E") center / 100% 100% no-repeat,
+    linear-gradient(180deg, #e9b450 0%, #f5cb59 52%, #f8d868 100%);
+  box-shadow: 0 1px 2.5px rgb(204 146 22 / 18%);
+}
+
+.lg-tl--zoom {
+  background:
+    url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20x2='1'%20y1='0'%20y2='0'%3E%3Cstop%20offset='0%25'%20stop-color='%230a540a'%20stop-opacity='1'/%3E%3Cstop%20offset='3%25'%20stop-color='%230a540a'%20stop-opacity='.72'/%3E%3Cstop%20offset='8%25'%20stop-color='%230a540a'%20stop-opacity='.22'/%3E%3Cstop%20offset='14%25'%20stop-color='%230a540a'%20stop-opacity='0'/%3E%3Cstop%20offset='86%25'%20stop-color='%230a540a'%20stop-opacity='0'/%3E%3Cstop%20offset='92%25'%20stop-color='%230a540a'%20stop-opacity='.22'/%3E%3Cstop%20offset='97%25'%20stop-color='%230a540a'%20stop-opacity='.72'/%3E%3Cstop%20offset='100%25'%20stop-color='%230a540a'%20stop-opacity='1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle%20cx='50'%20cy='50'%20r='47.5'%20fill='none'%20stroke='url(%23g)'%20stroke-width='5.0'/%3E%3C/svg%3E") center / 100% 100% no-repeat,
+    linear-gradient(180deg, #78c448 0%, #94d46a 52%, #abdb87 100%);
+  box-shadow: 0 1px 2.5px rgb(52 154 34 / 18%);
+}
+
+.lg-tl > svg {
+  width: 62%;
+  height: 62%;
+  opacity: 0;
+  transition: opacity 110ms ease;
+  pointer-events: none;
+}
+
+.lg-tl--close > svg { color: #540605; }
+.lg-tl--min > svg { color: #5a2204; }
+.lg-tl--zoom > svg { color: #063d07; }
+
+/* Built-in CSS glyph fallbacks when no child <svg> is provided */
+.lg-tl:empty::before,
+.lg-tl:empty::after {
+  content: "";
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 110ms ease;
+}
+
+.lg-tl--close:empty::before,
+.lg-tl--close:empty::after {
+  width: 50%;
+  height: 1.15px;
+  border-radius: 99px;
+  background: rgb(84 6 5 / 78%);
+}
+.lg-tl--close:empty::before { transform: rotate(45deg); }
+.lg-tl--close:empty::after { transform: rotate(-45deg); }
+
+.lg-tl--min:empty::before {
+  width: 52%;
+  height: 1.2px;
+  border-radius: 99px;
+  background: rgb(90 34 4 / 76%);
+}
+
+.lg-tl--zoom:empty::before {
+  width: 40%;
+  height: 40%;
+  border-radius: 1px;
+  background: linear-gradient(
+    -45deg,
+    rgb(6 61 7 / 78%) 0% 38%,
+    transparent 38% 62%,
+    rgb(6 61 7 / 78%) 62% 100%
+  );
+}
+
+.lg-traffic-lights:hover .lg-tl > svg,
+.lg-traffic-lights:focus-within .lg-tl > svg,
+.lg-traffic-lights:hover .lg-tl:empty::before,
+.lg-traffic-lights:hover .lg-tl:empty::after,
+.lg-traffic-lights:focus-within .lg-tl:empty::before,
+.lg-traffic-lights:focus-within .lg-tl:empty::after {
+  opacity: 1;
+}
+
+.lg-tl:active {
+  filter: brightness(1.12) saturate(1.08);
+  transform: scale(0.95);
+}
+
+:root:not([data-lg-input="pointer"]) .lg-tl:focus-visible {
+  outline: 2px solid var(--lg-focus);
+  outline-offset: 2px;
+}
+
+.lg-traffic-lights.is-inactive .lg-tl {
+  background: linear-gradient(180deg, #d1d1d4 0%, #dcdce0 100%);
+  box-shadow:
+    inset 0 0 0 0.75px rgb(0 0 0 / 16%),
+    0 1px 2px rgb(0 0 0 / 6%);
+}
+
+/* ==========================================================================
+ * 7d. Native macOS compact context-menu rows (system-blue hover/focus pill)
+ * ========================================================================== */
+
+.lg-menu--native .lg-list {
+  padding: var(--lg-menu-inset, 5px);
+  gap: 1px;
+}
+
+.lg-menu--native .lg-row {
+  box-sizing: border-box;
+  justify-self: stretch;
+  min-width: 0;
+  padding: 6px 10px;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.3;
+  border-radius: max(6px, calc(var(--lg-radius) - var(--lg-menu-inset, 5px)));
+  transition: background-color 80ms ease, color 80ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lg-menu--native .lg-row:where(:hover):not(:disabled, [aria-disabled="true"]) {
+    --lg-row-key: rgb(255 255 255 / 22%);
+    background: #0a84ff;
+    color: #fff;
+  }
+}
+
+:root:not([data-lg-input="pointer"]) .lg-menu--native .lg-row:focus-visible:not(:disabled, [aria-disabled="true"]),
+.lg-menu--native .lg-row:is(.is-active, [aria-expanded="true"]):not(:disabled, [aria-disabled="true"]) {
+  --lg-row-key: rgb(255 255 255 / 22%);
+  background: #0a84ff;
+  color: #fff;
+}
+
+.lg-menu--native .lg-row .lg-kbd {
+  background-color: var(--lg-row-key, rgb(255 255 255 / 8%));
+  color: inherit;
+}
+
+.lg-menu-sep {
+  height: 1px;
+  margin: 4px 10px;
+  background: rgb(255 255 255 / 14%);
+  pointer-events: none;
+}
+
+.lg-surface--light-scene .lg-menu-sep {
+  background: rgb(16 24 44 / 10%);
+}
+
+/* ==========================================================================
+ * 7e. Thumbnail attachment chip & modal close button
+ * ========================================================================== */
+
+.lg-attachment-chip {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: rgb(16 24 44 / 6%);
+  box-shadow:
+    0 2px 6px rgb(16 24 44 / 12%),
+    0 0 0 0.5px rgb(16 24 44 / 10%);
+}
+
+.lg-attachment-chip > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.lg-attachment-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(18 22 30 / 68%);
+  color: #ffffff;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: background-color 120ms ease, transform 100ms ease;
+}
+
+.lg-attachment-remove:hover {
+  background: rgb(18 22 30 / 90%);
+  transform: scale(1.06);
+}
+
+:root:not([data-lg-input="pointer"]) .lg-attachment-remove:focus-visible {
+  outline: 2px solid var(--lg-focus);
+  outline-offset: 1px;
+}
+
+.lg-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.lg-modal-close:hover,
+:root:not([data-lg-input="pointer"]) .lg-modal-close:focus-visible {
+  background: #0a84ff;
+  color: #ffffff;
+  outline: none;
+}
+
+/* Flat non-glass nested pill/chip for use inside glass sheets (prevents glass-on-glass weight stacking) */
+.lg-inner-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 10%);
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.lg-surface--light-scene .lg-inner-chip {
+  background: rgb(16 24 44 / 7%);
+}
+
+.lg-inner-chip.is-active,
+.lg-inner-chip[aria-pressed="true"] {
+  background: #0a84ff;
+  color: #ffffff;
+}
+
+/* ==========================================================================
+ * 8. Accessibility and reduced-capability guardrails
+ * ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-surface,
+  .lg-content,
+  .lg-substrate,
+  .lg-rim,
+  .lg-snell-rim,
+  .lg-morph-rim,
+  .lg-inner-pill,
+  .lg-bezel-chromatic::after,
+  .lg-tl,
+  .lg-tl > svg,
+  .lg-tl:empty::before,
+  .lg-tl:empty::after,
+  .lg-toolbar-btn {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lg-surface,
+  .lg-surface--light-scene,
+  .lg-surface--light-scene.lg-surface--menu,
+  .lg-surface--light-scene.lg-surface--toolbar,
+  .lg-surface--light-scene.lg-surface--pill,
+  .lg-surface--light-scene.lg-surface--circle,
+  .lg-surface--light-scene.lg-surface--elevated,
+  .lg-surface--smoked,
+  .lg-surface--orb {
+    color: CanvasText;
+  }
+
+  .lg-substrate,
+  .lg-surface.is-rgb .lg-substrate,
+  .lg-surface--smoked .lg-substrate,
+  .lg-surface--orb .lg-substrate {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: Canvas;
+  }
+
+  .lg-clone-viewport,
+  .lg-webgl-canvas {
+    filter: none !important;
+  }
+
+  .lg-inner-pill {
+    background: ButtonFace;
+    color: ButtonText;
+    box-shadow: inset 0 0 0 1px ButtonText;
+  }
+
+  .lg-kbd,
+  .lg-surface--light-scene .lg-kbd {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonText;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .lg-rim,
+  .lg-surface.is-snell-attached > .lg-rim,
+  .lg-surface:has(> .lg-snell-rim) > .lg-rim,
+  .lg-surface:has(> .lg-morph-rim) > .lg-rim {
+    background: currentColor;
+    opacity: 0.95;
+  }
+
+  .lg-snell-rim,
+  .lg-morph-rim {
+    opacity: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .lg-surface,
+  .lg-surface--light-scene,
+  .lg-surface--light-scene.lg-surface--menu,
+  .lg-surface--light-scene.lg-surface--toolbar,
+  .lg-surface--light-scene.lg-surface--pill,
+  .lg-surface--light-scene.lg-surface--circle,
+  .lg-surface--light-scene.lg-surface--elevated,
+  .lg-surface--smoked,
+  .lg-surface--orb {
+    border: 1px solid ButtonText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .lg-substrate,
+  .lg-surface.is-rgb .lg-substrate,
+  .lg-surface--light-scene .lg-substrate,
+  .lg-surface--menu .lg-substrate,
+  .lg-surface--light-scene.lg-surface--menu .lg-substrate {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: none;
+    box-shadow: none;
+  }
+
+  .lg-snell-rim,
+  .lg-morph-rim,
+  .lg-rim,
+  .lg-clone-viewport {
+    display: none;
+  }
+
+  :root:not([data-lg-input="pointer"]) .lg-surface:focus-visible,
+  :root:not([data-lg-input="pointer"]) .lg-row:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 3px;
+  }
+
+  .lg-hold-action::before {
+    background: Highlight;
+    opacity: 0.35;
+  }
+
+  .lg-kbd,
+  .lg-surface--light-scene .lg-kbd {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid ButtonText;
+  }
+}
+
+/* Stable button footprint. Only the optical face expands into reserved clearance. */
+.lg-action {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.lg-action > .lg-surface {
+  position: absolute;
+  inset: calc(0px - var(--lg-reach, 0px));
+  border-radius: inherit;
+  pointer-events: none;
+}
+.lg-action > .lg-surface > .lg-substrate {
+  box-shadow: 0 calc(5px + var(--lg-reach, 0px)) 16px var(--lg-bounce, rgb(25 30 42 / 14%));
+}
+:root:not([data-lg-input="pointer"]) .lg-action:focus-visible { outline: 3px solid var(--lg-focus); outline-offset: 5px; }
+.lg-action:is(:disabled,[aria-disabled="true"]) { cursor: default; opacity: .65; }
+@media (forced-colors: active) {
+  .lg-action { border: 1px solid ButtonText; }
+}
+
+/* Keep the sampling viewport fixed while the glass moves inside it. */
+.lg-action-optics {
+  position: absolute;
+  inset: -6px;
+  pointer-events: none;
+  z-index: 1;
+}
+.lg-action.has-action-lens > .lg-surface > .lg-substrate {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .lg-action-optics { display: none; }
+  .lg-action.has-action-lens > .lg-surface > .lg-substrate {
+    background: var(--lg-opaque, ButtonFace);
+  }
+}
+
+/* Pointer selection never paints a keyboard focus outline. Retain focus itself. */
+:root[data-lg-input="pointer"] :is(.lg-action,.lg-toolbar-btn,.lg-surface,.lg-row,.lg-tl,.lg-attachment-remove,.lg-inner-pill,.lg-modal-close):focus {
+  outline: none;
+}

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="332" height="54" viewBox="0 0 332 54" role="img" aria-label="Liquid Glass Design"><title>Liquid Glass Design</title><g transform="translate(0 1) scale(.7)">
+  <defs>
+    <linearGradient id="rim" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#fffdf1"/><stop offset=".38" stop-color="#fff" stop-opacity=".4"/><stop offset=".72" stop-color="#354b73" stop-opacity=".5"/><stop offset="1" stop-color="#fffdf1"/></linearGradient>
+    <linearGradient id="glass" x2=".75" y2="1"><stop stop-color="#fff" stop-opacity=".25"/><stop offset=".5" stop-color="#fff" stop-opacity=".02"/><stop offset="1" stop-color="#fff" stop-opacity=".38"/></linearGradient>
+    <clipPath id="lens"><circle cx="48" cy="38" r="22"/></clipPath>
+    <clipPath id="plate"><rect x="7" y="7" width="86" height="60" rx="2"/></clipPath>
+  </defs>
+  <rect x="10" y="11" width="86" height="60" rx="2" fill="#1d2c36" opacity=".32"/>
+  <rect x="7" y="7" width="86" height="60" rx="2" fill="#e6dfcb" stroke="#1d2c36" stroke-width="1.2"/>
+  <g clip-path="url(#plate)">
+    <path d="M8 20H93M8 32H93M8 44H93M8 56H93M19 7v60M31 7v60M43 7v60M55 7v60M67 7v60M79 7v60" stroke="#1d2c36" opacity=".14" stroke-width=".65"/>
+    <path d="M0 54C23 54 29 22 50 16S81 18 102 9" stroke="#2545b0" stroke-width="12" fill="none"/>
+    <path d="M0 68C27 67 37 36 55 30S85 29 102 20" stroke="#e45f36" stroke-width="10" fill="none"/>
+    <path d="M12 77Q40 56 61 43T103 38" stroke="#efbd55" stroke-width="10" fill="none"/>
+    <circle cx="49.5" cy="41" r="22.5" fill="#172830" opacity=".22"/>
+    <g clip-path="url(#lens)">
+      <rect x="24" y="13" width="49" height="49" fill="#e6dfcb"/>
+      <path d="M15 56C31 45 30 15 55 12S72 30 88 20" stroke="#2545b0" stroke-width="15" fill="none"/>
+      <path d="M16 72C38 60 39 27 61 28S73 40 88 34" stroke="#e45f36" stroke-width="13" fill="none"/>
+      <path d="M27 78Q49 49 63 42T89 48" stroke="#efbd55" stroke-width="13" fill="none"/>
+      <circle cx="48" cy="38" r="22" fill="url(#glass)"/>
+    </g>
+    <circle cx="48" cy="38" r="22" fill="none" stroke="url(#rim)" stroke-width="1.9"/>
+    <path d="M28 32Q30 22 41 17" stroke="#fff7ef" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".85"/>
+  </g>
+  <path d="M4 12V4h8M88 4h8v8M4 62v8h8M88 70h8v-8" stroke="#8191b0" stroke-width="1.15" stroke-linecap="round" fill="none"/>
+</g><text x="81" y="27" dominant-baseline="central" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif" font-size="24" font-weight="600" fill="#f0f6fc">Liquid Glass Design</text></svg>

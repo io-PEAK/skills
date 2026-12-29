@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snell — a study in refraction</title>
+<link rel="stylesheet" href="../engine/snell-glass.css">
+<style>
+:root{color-scheme:dark;--ink:#f0eee7;--muted:#9d9d93;--panel:#191b1b;--line:#363936;--orange:#fb7947}
+*{box-sizing:border-box}body{margin:0;background:#101212;color:var(--ink);font-family:system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1480px;margin:auto;padding:36px clamp(18px,4vw,64px) 28px}
+header{display:flex;align-items:end;justify-content:space-between;gap:24px;padding-bottom:25px;border-bottom:1px solid var(--line)}
+.eyebrow,.mono,.section-label,output{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase;font-size:11px;letter-spacing:.08em}
+.eyebrow{display:flex;align-items:center;gap:9px;color:var(--muted)}.mark{width:19px;height:19px;border:1px solid var(--orange);border-radius:50%;position:relative}.mark:after{content:"";position:absolute;inset:3px;border:1px solid var(--orange);border-radius:50%;transform:translate(-6px,2px)}
+h1{font-family:Georgia,serif;font-size:clamp(40px,5vw,72px);font-weight:400;letter-spacing:-.06em;line-height:.97;margin:13px 0 0}
+header .aside{text-align:right;line-height:1.75;color:var(--muted);white-space:nowrap}.aside strong{color:#f0eee7;font-weight:500}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;margin-top:18px;align-items:stretch}
+.stage{isolation:isolate;position:relative;overflow:hidden;height:auto;min-height:clamp(470px,65vh,710px);background:#e9dfc5;border-radius:4px;touch-action:pan-y}
+#plate,#optical-host,#optical-host canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#plate{z-index:0}#optical-host{z-index:1;pointer-events:none}
+#lens-handle{position:absolute;z-index:2;display:block;border:0;padding:0;background:transparent;cursor:grab;touch-action:none;transform:translate(-50%,-50%);outline-offset:6px}
+#lens-handle:active{cursor:grabbing}#lens-handle[data-pinned=true]{cursor:default}
+:root:not([data-lg-input="pointer"]) #lens-handle:focus-visible{outline:2px dashed #fff;box-shadow:0 0 0 2px #272725}
+.stage[data-fallback=true] #lens-handle,.stage[data-opaque=true] #lens-handle{background:rgba(255,255,255,.25);backdrop-filter:blur(6px);box-shadow:0 8px 26px #0004,inset 0 1px 3px #fff9;border:1px solid #fff8}
+.stage[data-opaque=true] #lens-handle{background:#b9b9b1;backdrop-filter:none}
+.stage[data-opaque=true] #optical-host{display:none}
+.plate-label{position:absolute;z-index:3;left:20px;top:18px;display:flex;align-items:center;gap:9px;color:#ecede6;background:#1b2428;padding:7px 10px;border-radius:2px;pointer-events:none}
+.plate-label i{width:6px;height:6px;background:#f4784a;border-radius:50%}
+.actions{position:absolute;z-index:3;bottom:20px;right:20px;display:flex;gap:10px;align-items:center}
+.actions .lg-action{height:50px;padding:0 22px;font-size:14px;font-weight:650;color:#11161d;--lg-tint:#f9f9f2aa;--lg-opaque:#f9f9f2}
+.actions .primary{color:#fff;--lg-tint:#b92323dd;--lg-opaque:#b92323;--lg-bounce:#c32d2d44;min-width:155px}
+.actions .lg-content{display:flex;align-items:center;gap:8px;z-index:3;white-space:nowrap}.actions svg{width:16px;height:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:24px 20px 17px;display:flex;flex-direction:column;gap:24px;min-width:0}
+.panel h2{font-size:22px;font-weight:500;letter-spacing:-.045em;margin:0 0 4px}
+.panel p{font-size:12px;line-height:1.65;margin:0;color:var(--muted)}
+.section-label{color:#aaa99e;display:flex;justify-content:space-between;margin-bottom:10px}
+.controls{display:grid;gap:18px}.control{min-width:0}
+.segment{position:relative;display:flex;align-items:stretch;isolation:isolate;background:#262927;padding:4px;gap:2px;border:1px solid #3c403b;border-radius:12px}
+.segment .indicator{position:absolute;left:0;top:3px;bottom:3px;z-index:0;border-radius:9px;background:linear-gradient(180deg,#515751,#303631);box-shadow:inset 0 1px 1px #ffffff45,inset 0 -1px 1px #ffffff12,0 2px 4px #0003;pointer-events:none}
+.segment{touch-action:pan-y}.segment[data-liquid-held=true]{cursor:grabbing}.segment[data-liquid-held=true] button{cursor:grabbing}.segment button{min-width:0;flex:1;position:relative;z-index:1;min-height:44px;font-size:12px;color:#b9bdb4;background:transparent;border:0;border-radius:8px;cursor:pointer;padding:6px}
+.segment button[aria-pressed=true]{color:#fff}.segment[data-liquid-held=true] button{color:#f1f1ed;text-shadow:0 1px 3px #0006}.segment button svg{display:block;margin:0 auto 4px;width:20px;height:16px}
+button:focus{outline:none}
+:root:not([data-lg-input="pointer"]) button:focus-visible{outline:2px solid #fb7947;outline-offset:2px}
+.swatches{display:flex;gap:9px}.swatch{appearance:none;display:grid;place-items:center;flex:1;height:44px;border:1px solid #474d47;border-radius:8px;background:#252825;cursor:pointer;color:#fff}.swatch i{display:block;width:21px;height:21px;border-radius:50%;background:var(--swatch);box-shadow:inset 0 1px 1px #fff8,inset 0 -2px 3px #0003}
+.swatch[aria-pressed=true]{outline:1px solid #f5ddd3;outline-offset:2px}
+#thickness-track{max-width:100%;height:48px!important}.track-wrap{height:48px}
+.spec{border-top:1px solid var(--line);padding-top:16px;display:grid;grid-template-columns:1fr auto;gap:9px;color:#a4a69d;font-size:11px;margin-top:auto}.spec b{font-family:ui-monospace,monospace;color:#eae9dd;font-weight:400}
+.footer{display:flex;align-items:center;justify-content:space-between;gap:14px;color:var(--muted);margin-top:17px}.footer span:first-child{display:flex;align-items:center;gap:7px}.live{display:block;width:7px;height:7px;border-radius:50%;background:#a4c887}.stage[data-fallback=true]~.panel .live{background:#fc8c68}
+@media(max-width:900px){.workspace{grid-template-columns:1fr 260px}.panel{padding:19px 14px;gap:18px}.stage{min-height:570px}}
+@media(max-width:680px){main{padding:24px 14px}header{padding-bottom:17px;align-items:start}.aside{font-size:9px!important}.workspace{grid-template-columns:1fr;gap:12px;margin-top:12px}.stage{min-height:0;height:clamp(360px,58vh,480px)}.panel{padding:18px;gap:16px}.controls{grid-template-columns:1fr 1fr;gap:18px 12px}.control:nth-child(3),.control:nth-child(4){grid-column:1/-1}.actions{bottom:14px;right:14px;gap:8px}.actions .lg-action{padding:0 14px;height:46px;font-size:12px;min-width:86px}.plate-label{top:12px;left:12px;font-size:9px}.footer{font-size:9px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="eyebrow"><i class="mark"></i> Snell glass / Material studies</div><h1>A study in refraction.</h1></div><div class="mono aside"><strong>FIG. 01</strong><br>Interactive optical plate<br>io-PEAK · 2026</div></header>
+<div class="workspace">
+<section class="stage" id="stage" aria-label="Interactive optical test plate">
+<canvas id="plate" aria-hidden="true"></canvas><div id="optical-host" aria-hidden="true"></div>
+<div class="plate-label mono"><i></i> <span id="plate-name">CHROMATIC / 01</span></div>
+<button id="lens-handle" type="button" aria-label="Move the glass lens with arrow keys, or drag" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"></button>
+<div class="actions">
+<button class="lg-action" id="reset"><span class="lg-surface lg-surface--clear" aria-hidden="true"><span class="lg-substrate"></span></span><span class="lg-content"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 5v5h5M4.5 9a6 6 0 1 1 2 6"/></svg>Reset</span></button>
+<button class="lg-action primary" id="pin" aria-pressed="false"><span class="lg-surface" aria-hidden="true"><span class="lg-substrate"></span></span><span class="lg-content"><svg viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h6l-1 5 3 3v2H5v-2l3-3-1-5ZM10 13v4"/></svg><span id="pin-label">Pin lens</span></span></button>
+</div>
+</section>
+<aside class="panel" aria-label="Optical controls">
+<div><div class="section-label">01 <span id="renderer">WEBGL / LIVE</span></div><h2>The optical bench</h2><p>Drag the lens across the printed plate.<br>Watch the geometry bend at its edges.</p></div>
+<div class="controls">
+<div class="control"><div class="section-label">Geometry</div><div class="segment" id="shapes" role="group" aria-label="Lens geometry"><span class="indicator" aria-hidden="true"></span><button data-form="circle" aria-pressed="true"><svg viewBox="0 0 20 16" fill="none" stroke="currentColor"><circle cx="10" cy="8" r="6"/></svg>Circle</button><button data-form="pill" aria-pressed="false"><svg viewBox="0 0 20 16" fill="none" stroke="currentColor"><rect x="1" y="3" width="18" height="10" rx="5"/></svg>Pill</button><button data-form="square" aria-pressed="false"><svg viewBox="0 0 20 16" fill="none" stroke="currentColor"><rect x="4" y="1.5" width="12" height="13" rx="3"/></svg>Square</button></div></div>
+<div class="control"><div class="section-label">Material</div><div class="swatches" role="group" aria-label="Glass material"><button class="swatch" data-dye="clear" aria-label="Clear" aria-pressed="true" style="--swatch:conic-gradient(#e2e2db,#80877f,#e2e2db,#80877f,#e2e2db)"><i></i></button><button class="swatch" data-dye="amber" aria-label="Amber" aria-pressed="false" style="--swatch:#d88a31"><i></i></button><button class="swatch" data-dye="ruby" aria-label="Ruby" aria-pressed="false" style="--swatch:#c6313b"><i></i></button><button class="swatch" data-dye="smoke" aria-label="Smoke" aria-pressed="false" style="--swatch:#575c67"><i></i></button></div></div>
+<div class="control"><div class="section-label">Optical thickness <output id="depth">32 px</output></div><div class="track-wrap" id="track-wrap"><div id="thickness-track"></div></div></div>
+<div class="control"><div class="section-label">Environment</div><div class="segment" id="environments" role="group" aria-label="Test plate environment"><span class="indicator" aria-hidden="true"></span><button data-scene="paper" aria-pressed="true">Paper</button><button data-scene="night" aria-pressed="false">Night</button></div></div>
+</div>
+<div class="spec"><span>Refraction index</span><b>1.52</b><span>Optics</span><b>SDF / Snell</b><span>Material</span><b id="material-readout">CLEAR</b></div>
+</aside>
+</div>
+<footer class="footer mono"><span><i class="live"></i><span id="status">Snell optical engine</span></span><span>Drag · arrow keys · change material</span></footer>
+</main>
+<script src="../engine/snell-glass.js"></script>
+<script src="../engine/snell-lens-webgl.js"></script>
+<script src="../engine/glass-motion.js"></script>
+<script src="../engine/action-lens.js"></script>
+<script src="../engine/selection-motion.js"></script>
+<script>
+(() => {
+  const $=s=>document.querySelector(s), stage=$('#stage'), plate=$('#plate'), host=$('#optical-host'), hit=$('#lens-handle');
+  const ctx=plate.getContext('2d'), reduce=matchMedia('(prefers-reduced-motion: reduce)'), opaque=matchMedia('(prefers-reduced-transparency: reduce)');
+  const releaseModality=GlassMotion.installFocusModality(document);
+  const events=new AbortController(), on=(el,type,fn)=>el.addEventListener(type,fn,{signal:events.signal});
+  const state={form:'circle',dye:'clear',scene:'paper',depth:32,pos:[.49,.48],pinned:false};
+  const dimensions={circle:[.36,.36,.5],pill:[.56,.24,.5],square:[.38,.34,.23]};
+  const dyes={clear:{dyeStrength:0,smokeTopAlpha:0,smokeBottomAlpha:0,smokeColor:[1,1,1]},amber:{dyeStrength:0,smokeColor:[1,.54,.12],smokeTopAlpha:.42,smokeBottomAlpha:.25},ruby:{dyeStrength:0,smokeColor:[.83,.055,.13],smokeTopAlpha:.51,smokeBottomAlpha:.31},smoke:{dyeStrength:0,smokeColor:[.06,.09,.14],smokeTopAlpha:.49,smokeBottomAlpha:.14}};
+  let w=0,h=0,drag=null,raf=0,lens=null,track=null,buttonControllers=[],destroyed=false;
+  let geom=[0,0,0], target=[0,0,0], start=[0,0,0], hold=0;
+  const motion=GlassMotion.spring(v=>{hold=v;requestPaint()},0);
+  const shapeSpring=GlassMotion.spring(v=>{geom=start.map((x,i)=>x+(target[i]-x)*v);requestPaint()},1);
+  function bounds(){
+    const base=Math.min(w,h);
+    const [a,b,c]=dimensions[state.form];let ww=state.form==='pill'?Math.min(w*.62,base*1.15):base*a*1.59;
+    let hh=state.form==='circle'?ww:state.form==='pill'?base*b*1.38:base*b*1.56;
+    return [Math.min(ww,w-48),Math.min(hh,h-100),c];
+  }
+  function fit(){
+    const halfW=Math.min(geom[0]*.54,w/2),halfH=Math.min(geom[1]*.54,h/2);
+    state.pos[0]=Math.max(halfW/w,Math.min(1-halfW/w,state.pos[0]));
+    state.pos[1]=Math.max((halfH+12)/h,Math.min(1-(halfH+12)/h,state.pos[1]));
+  }
+  function requestPaint(){if(!raf&&!destroyed)raf=requestAnimationFrame(paint)}
+  function paint(){
+    raf=0;if(!w||!h)return;fit();
+    const ww=geom[0]*(1+hold*.055),hh=geom[1]*(1+hold*.09),r=Math.min(ww,hh)*geom[2],x=state.pos[0]*w,y=state.pos[1]*h;
+    Object.assign(hit.style,{left:x+'px',top:y+'px',width:geom[0]+'px',height:geom[1]+'px',borderRadius:r+'px'});
+    const t=state.depth;
+    lens?.update({x,y,width:ww,height:hh,radius:r,cornerPower:2.2,bevel:Math.min(Math.min(ww,hh)*.31,t*.88+8),thickness:t*(1+hold*.15),glassBlur:1.1,dispersion:.026,edgeWrap:.11,domeMagnify:.105,smokeSplit:.035,...dyes[state.dye]});
+  }
+  function artwork(){
+    const dark=state.scene==='night',dpr=Math.min(devicePixelRatio||1,2);plate.width=Math.round(w*dpr);plate.height=Math.round(h*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const X=w/900,Y=h/660;ctx.save();ctx.scale(X,Y);
+    const paper=dark?'#182025':'#e6dfcb',ink=dark?'#e8dfcc':'#1d2c36',blue=dark?'#5a72df':'#2846ae',red=dark?'#f06a42':'#e45f36',gold=dark?'#d6b070':'#f1bd52';
+    ctx.fillStyle=paper;ctx.fillRect(0,0,900,660);
+    // Original printed calibration sheet: ruled grids, opposing chromatic
+    // arcs, solid ink fields, and a fine halftone texture.
+    ctx.strokeStyle=dark?'#e5d8bc22':'#314b5121';ctx.lineWidth=.75;
+    for(let x=22;x<900;x+=28){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,660);ctx.stroke()}
+    for(let y=20;y<660;y+=28){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(900,y);ctx.stroke()}
+    ctx.save();ctx.translate(332,322);ctx.rotate(-.48);
+    const bands=[red,ink,gold,red,blue,paper,ink];
+    for(let i=0;i<bands.length;i++){ctx.beginPath();ctx.strokeStyle=bands[i];ctx.lineWidth=i===1?19:i===3?38:28;ctx.arc(0,0,69+i*37,-1.9,1.38);ctx.stroke()}
+    ctx.restore();
+    ctx.save();ctx.translate(688,307);ctx.rotate(.23);
+    ctx.fillStyle=blue;ctx.beginPath();ctx.ellipse(0,0,130,208,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=dark?'#dadbde':'#ede2cc';ctx.lineWidth=1.8;
+    for(let i=-8;i<=8;i++){ctx.beginPath();ctx.ellipse(i*12,0,Math.max(6,130-Math.abs(i)*9),208-i*i*.9,0,0,Math.PI*2);ctx.stroke()}
+    ctx.restore();
+    ctx.fillStyle=ink;ctx.fillRect(0,512,900,148);
+    for(let i=0;i<24;i++){let x=18+i*38;ctx.fillStyle=[red,gold,blue,paper][i%4];ctx.fillRect(x,528,24,92-Math.abs(i-12)*2)}
+    // Calibrated contrast patches placed directly behind both action lenses.
+    // A glass pill must cross real scene boundaries rather than a blank color.
+    const patchColors=[blue,paper,ink,gold,'#4f6880',paper,ink,red,paper];
+    const patchStart=510,patchW=(900-patchStart)/patchColors.length;
+    patchColors.forEach((color,i)=>{ctx.fillStyle=color;ctx.fillRect(patchStart+i*patchW,512,patchW+1,148)});
+    ctx.strokeStyle=dark?'#faf6dc88':'#faf7e4b0';ctx.lineWidth=1;
+    for(const y of [529,562,595,628]){ctx.beginPath();ctx.moveTo(patchStart,y);ctx.lineTo(900,y);ctx.stroke()}
+    // Small physical print marks aren't part of the UI, and refract with the plate.
+    ctx.fillStyle=ink;ctx.font='12px monospace';ctx.fillText('X / 01',27,105);ctx.fillText('Y / 02',815,107);
+    ctx.font='bold 54px Georgia';ctx.fillText('01',28,485);ctx.font='11px monospace';ctx.fillText('WAVE / FIELD',31,503);
+    for(let i=0;i<9;i++)for(let j=0;j<6;j++){ctx.beginPath();ctx.fillStyle=ink;ctx.arc(40+i*9,137+j*9,1.1+(i%3)*.25,0,Math.PI*2);ctx.fill()}
+    ctx.restore();
+    lens?.setBackground(plate);
+    buttonControllers.forEach(b=>b.optics?.refresh());
+  }
+  function changeSegment(key,button){
+    const value=button.dataset[key];if(value===state[key])return;state[key]=value;
+    if(key==='form'){start=geom.slice();target=bounds();shapeSpring.to(0,{immediate:true});shapeSpring.to(1)}
+    else{$('#plate-name').textContent=state.scene==='paper'?'CHROMATIC / 01':'NOCTURNE / 02';artwork()}
+    requestPaint()
+  }
+  const segments=[['#shapes','form'],['#environments','scene']].map(([selector,key])=>({root:$(selector),key,controller:createLiquidSelection($(selector),{onSelect:b=>changeSegment(key,b)})}));
+  function syncSegments(immediate=false){for(const {root,key,controller} of segments)controller.sync(root.querySelector('[data-'+key+'="'+state[key]+'"]'),immediate)}
+  function syncMaterial(){document.querySelectorAll('[data-dye]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dye===state.dye)));$('#material-readout').textContent=state.dye.toUpperCase();}
+  function syncPin(){hit.dataset.pinned=String(state.pinned);$('#pin').setAttribute('aria-pressed',String(state.pinned));$('#pin-label').textContent=state.pinned?'Unpin lens':'Pin lens';}
+  function resize(){
+    if(destroyed)return;w=stage.clientWidth;h=stage.clientHeight;if(!w||!h)return;
+    geom=target=bounds();start=geom.slice();shapeSpring.to(1,{immediate:true});artwork();lens?.resize();requestPaint();syncSegments(true);
+    const tw=$('#track-wrap').clientWidth;if(track&&tw!==$('#thickness-track').offsetWidth)track.resize(tw,48);
+  }
+  function statusFallback(){stage.dataset.fallback='true';$('#renderer').textContent='CSS / FALLBACK';$('#status').textContent='WebGL unavailable — simplified glass';}
+  stage.dataset.opaque=String(opaque.matches);
+  lens=SnellGlass.createWebGLLens({container:host,autoStart:false,background:plate,overlay:false,maxDpr:1.7,bgBlur:0,bgVignette:0,brightness:1.02,saturation:1.08,shadowAlpha:.24,shadowBlur:19,shadowOffsetY:8,rimStrength:.68,rimFloor:.045,chromaticRim:.045,edgeDarken:.07,smokeTopAlpha:0,smokeBottomAlpha:0,onFallback:statusFallback});
+  if(!lens)statusFallback();
+  resize();
+  for(const button of document.querySelectorAll('.lg-action')){
+    const optics=attachActionLens(button,plate,{dye:button.id==='pin'?[.83,.065,.095]:null});
+    const spring=GlassMotion.action(button,{rim:optics,grow:2,compress:1.5});buttonControllers.push({optics,spring});
+  }
+  track=SnellGlass.createSnellTrackControl($('#thickness-track'),{mode:'slider',label:'Optical thickness',width:$('#track-wrap').clientWidth,height:48,min:8,max:64,value:state.depth,accent:'#fb7947',dark:true,compact:true,onChange(v){const depth=Math.round(v);if(state.depth===depth)return;state.depth=depth;$('#depth').textContent=state.depth+' px';requestPaint()}});
+  document.querySelectorAll('[data-dye]').forEach(b=>on(b,'click',()=>{state.dye=b.dataset.dye;syncMaterial();requestPaint()}));
+  on($('#pin'),'click',()=>{state.pinned=!state.pinned;syncPin()});
+  on($('#reset'),'click',()=>{state.form='circle';state.dye='clear';state.scene='paper';state.depth=32;state.pos=[.49,.48];state.pinned=false;$('#depth').textContent='32 px';$('#plate-name').textContent='CHROMATIC / 01';track.setValue(32);syncMaterial();syncPin();resize()});
+  on(hit,'pointerdown',e=>{if(state.pinned||e.button!==0||drag)return;hit.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,pos:state.pos.slice()};motion.to(1);hit.focus({preventScroll:true});e.preventDefault()});
+  on(hit,'pointermove',e=>{if(drag?.id!==e.pointerId)return;state.pos=[drag.pos[0]+(e.clientX-drag.x)/w,drag.pos[1]+(e.clientY-drag.y)/h];requestPaint()});
+  const release=(e,cancel=false)=>{if(drag?.id!==e.pointerId)return;if(cancel)state.pos=drag.pos;drag=null;motion.to(0);requestPaint()};
+  on(hit,'pointerup',e=>release(e));on(hit,'pointercancel',e=>release(e,true));on(hit,'lostpointercapture',e=>release(e,true));
+  on(hit,'keydown',e=>{if(e.key==='Escape'&&drag){state.pos=drag.pos;drag=null;motion.to(0);requestPaint();return}if(state.pinned||!e.key.startsWith('Arrow'))return;e.preventDefault();const step=e.shiftKey?24:8;state.pos[0]+=(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0)/w;state.pos[1]+=(e.key==='ArrowDown'?step:e.key==='ArrowUp'?-step:0)/h;requestPaint()});
+  on(opaque,'change',()=>{stage.dataset.opaque=String(opaque.matches);requestPaint()});
+  const observer=new ResizeObserver(resize);observer.observe(stage);observer.observe($('#track-wrap'));
+  function cleanup(){if(destroyed)return;destroyed=true;events.abort();releaseModality();observer.disconnect();cancelAnimationFrame(raf);lens?.destroy();track?.destroy();motion.destroy();shapeSpring.destroy();segments.forEach(s=>s.controller.destroy());buttonControllers.forEach(b=>{b.spring.destroy();b.optics?.destroy()})}
+  window.addEventListener('pagehide',e=>{if(!e.persisted)cleanup()},{once:true});
+  // Small, read-only inspection surface for the browser regression test.
+  window.opticalDemo={snapshot:()=>({form:state.form,dye:state.dye,scene:state.scene,depth:state.depth,pos:[...state.pos],pinned:state.pinned,renderer:lens?'webgl':'fallback',geometry:[...geom],selections:Object.fromEntries(segments.map(s=>[s.key,s.controller.getState()]))})};
+})();
+</script>
+</body>
+</html>

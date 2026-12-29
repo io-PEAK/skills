@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="332" height="54" viewBox="0 0 332 54" role="img" aria-label="Create README"><title>Create README</title><g transform="translate(1 2)"><g stroke="#29332f" stroke-linejoin="round" stroke-linecap="round" fill="none">
+      <path d="M8 12 58 7 68 45 18 50Z" fill="#a9ada1" stroke-width="1"/>
+      <path d="M12 7 52 3 65 14 65 46 12 46Z" fill="#f3f2eb" stroke-width="1.2"/>
+      <path d="M52 3v11h13" stroke-width="1.1"/>
+      <path d="M18 12h26M18 19h37" stroke="#5a6b67" stroke-width="2.2"/>
+      <g stroke="#5a6b67" stroke-width=".85">
+        <rect x="18" y="25" width="39" height="14" rx=".7"/>
+        <path d="M18 30h39M18 34h39M34 25v14M47 25v14"/>
+      </g>
+      <path d="M20 22h29" stroke="#9372c8" stroke-width="1.65"/>
+      <g transform="translate(2 0) rotate(23 59 31)">
+        <path d="M58 17h5v23l-2.5 5-2.5-5Z" fill="#9372c8" stroke-width="1"/>
+        <path d="M58 21h5M58 40h5" stroke-width=".7"/>
+      </g>
+      <path d="m2 11 4-4M5 13l4-2M5 47l4 3M2 44l3 2" stroke="#5a6b67" stroke-width=".75" opacity=".8"/>
+    </g></g><text x="81" y="27" dominant-baseline="central" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif" font-size="24" font-weight="600" fill="#1f2328">Create README</text></svg>
