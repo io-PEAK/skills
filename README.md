@@ -14,7 +14,7 @@
 
 Physically convincing, refractive glass interfaces powered by the Snell optical engine. Real transmission, geometry-aware refraction and fluid press, drag and selection interactions.
 
-<a href="skills/liquid-glass-design/references/motion-example.html"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/demo-source-dark.svg"><img src="docs/icons/demo-source-light.svg" width="130" alt="Demo source"></picture></a>
+<a href="https://shivamnagar.devs.dev/playground/?study=liquid-glass"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/demo-source-dark.svg"><img src="docs/icons/demo-source-light.svg" width="110" alt="Live demo"></picture></a>
 &nbsp;&nbsp;
 <a href="skills/liquid-glass-design/SKILL.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/skill-dark.svg"><img src="docs/icons/skill-light.svg" width="128" alt="Read the skill"></picture></a>
 
