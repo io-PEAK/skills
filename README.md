@@ -52,6 +52,22 @@ Read-only pre-launch audits of agent-built apps. Finds exposed secrets, access g
 npx skills add io-PEAK/skills --skill agent-built-audit
 ```
 
+
+<h2>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/icons/learn-anything-dark.svg">
+    <img src="docs/icons/learn-anything-light.svg" width="332" alt="Learn Anything">
+  </picture>
+</h2>
+
+Adaptive first-principles tutoring that starts with short diagnostic questions, teaches at the learner's demonstrated level, gives progressive hints, and verifies understanding through independent practice.
+
+<a href="skills/learn-anything/SKILL.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/skill-dark.svg"><img src="docs/icons/skill-light.svg" width="128" alt="Read the skill"></picture></a>
+
+```sh
+npx skills add io-PEAK/skills --skill learn-anything
+```
+
 ---
 
 [MIT License](LICENSE)

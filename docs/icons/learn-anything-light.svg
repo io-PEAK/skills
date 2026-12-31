@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="332" height="54" viewBox="0 0 332 54" role="img" aria-label="Learn Anything"><title>Learn Anything</title>
+    <g transform="translate(1 2)" stroke="#29332f" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M8 12C19 8 28 10 36 16C45 10 56 9 65 12V46C54 42 44 44 36 49C27 44 17 42 8 46Z" fill="#b6b3aa" stroke-width="1.1"/>
+      <path d="M12 7C21 4 30 7 36 12C43 7 52 4 61 7V41C52 38 43 40 36 45C28 40 20 38 12 41Z" fill="#f3f2eb" stroke-width="1.2"/>
+      <path d="M36 12V45" stroke-width="1.1"/>
+      <g stroke="#ad7442" stroke-width="1.7"><path d="M19 16C19 11 29 11 29 17C29 20 24 20 24 25"/><circle cx="24" cy="29" r="1" fill="#ad7442"/></g>
+      <path d="M18 33L30 34M18 37L29 38" stroke="#5a6b67" stroke-width="1"/>
+      <path d="M42 18H47L51 25M47 18L54 14M47 18V33L54 36" stroke="#5a6b67" stroke-width="1.1"/>
+      <circle cx="42" cy="18" r="2" fill="#b6b3aa" stroke-width="1"/>
+      <circle cx="54" cy="14" r="2" fill="#b6b3aa" stroke-width="1"/>
+      <circle cx="54" cy="36" r="2" fill="#b6b3aa" stroke-width="1"/>
+      <circle cx="51" cy="25" r="5.7" fill="#f3f2eb" stroke="#ad7442" stroke-width="1.2"/>
+      <path d="m48.7 25 1.7 1.7 3.2-3.7" stroke="#ad7442" stroke-width="1.35"/>
+      <g stroke="#5a6b67" stroke-width=".8"><path d="m3 9 3-3M3 13l3-2M66 8l3-3M66 12l4-1"/></g>
+    </g>
+    <text x="81" y="27" dominant-baseline="central" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif" font-size="24" font-weight="600" fill="#1f2328">Learn Anything</text>
+    </svg>
