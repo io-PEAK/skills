@@ -23,7 +23,7 @@ Do not edit during the audit. After the report, if there is something to fix, as
 3. Money and data. Keys, auth, database rules, validation, spend caps, bandwidth, SMS consent, recursive calls.
 4. Launch list. Every item gets pass, fail, untested, or n/a.
 5. Implicit state machines.
-6. Simplification.
+6. Simplification. Trace concrete dependencies, single-purpose layers and dead paths with the checklist; estimate safe net reductions where evidence permits.
 7. Browser, only if there is a UI and the app can be run.
 
 Dedupe. One finding, filed under the worst effect. A public Supabase table is a data leak, not also a separate "database rules" nit and a "simplify" nit. Repeat it in Blockers and in What I can fix when you would actually change it.
@@ -73,7 +73,7 @@ Run only after the user picks Yes, and only on the "What I can fix" list.
 
 Apply in this order: data leaks and key exposure, unbounded spend, broken auth, then user-visible breakage, then deletions that do not change behavior. Stop when the remaining items are "later".
 
-Do not add a helper, wrapper, or new dependency unless the checklist shows the repo cannot express the fix with what it already has.
+Do not add a helper, wrapper, or new dependency unless the checklist shows the repo cannot express the fix with what it already has. Preserve public contracts, validation, auth, permissions, data integrity, accessibility, recovery and useful tests. Verify behavior before and after any approved simplification; fewer lines alone is not a fix.
 
 ## Report
 
@@ -114,7 +114,9 @@ What this means: the items to change before launch. This repeats the failures ab
 ## Simplify
 What this means: code that does not need to exist, or that the browser, the framework, or a library already in the project already does.
 
-- **[Delete | Replace | Keep]** `path:line` — [why a person using the app would not notice it gone, or what already replaces it].
+- **[Delete | Replace | Keep]** `path:line` — [why a person using the app would not notice it gone, or what already replaces it]. Include the traced usage, expected net source/dependency savings when estimable, and the behavior to verify. Separate unverified candidates from actionable findings.
+
+Estimated total: [non-overlapping net lines and direct dependencies removable, or unknown]. Report actual totals after an approved fix; the estimate is not a goal.
 
 ## Browser
 What this means: the app opened on a wide screen, a phone width with touch, and a slow connection.

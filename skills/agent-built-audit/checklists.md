@@ -75,6 +75,17 @@ Do a comprehensive audit of this project and look for things we could simplify, 
 - Where could we improve perceived performance through immediate feedback, optimistic updates or preventing layout shifts?
 - What code could we delete entirely without changing the user experience?
 
+### Concrete complexity checks
+
+- Trace interfaces, factories, strategy layers and registries to their real implementations and consumers. If they support only one actual behavior, consider an ordinary function or concrete type. Keep boundaries that enforce ownership, isolation, testing, public API contracts, or an evidenced extension requirement.
+- Look for pass-through modules, callback wrappers and exported helpers that only forward arguments. Count call sites and compare a direct call; do not collapse a useful domain boundary merely because it has one caller today.
+- Check unused packages, obsolete feature switches, constant-only configuration, stale compatibility paths, unreachable branches and duplicate implementations. Confirm actual entry points, framework discovery, dynamic imports, plugins, scripts and build/runtime use before declaring anything dead. Distinguish direct dependencies from transitive packages; show which concrete dependency can be removed safely.
+- For a candidate replacement, identify the exact standard-library function, platform capability or dependency already present and check its real behavior, including edge cases and supported targets. Do not weaken functionality for the sake of a shorter implementation.
+
+### Evidence and estimated savings
+
+For each viable cut, cite the location and reason, actual callers/usage or lack of it, what replaces the code (or why nothing needs to), and the behavior/tests that must stay unchanged. Group overlapping cuts so estimated savings are not counted twice. Where practical estimate net source lines removed minus lines added and the number of direct dependencies that can be removed; label these as estimates until fixes are approved and measured. Rank by risk reduction, avoided complexity and maintenance value, not line count alone. Keep legitimate contracts, security checks, server validation, access control, data-loss prevention, accessibility, error handling and meaningful tests even when they use more code. If a finding cannot be proven, describe it as unverified rather than recommending deletion.
+
 Prioritize simplicity, readability, maintainability and performance. Avoid premature optimization and unnecessary abstractions. Prefer explicit, readable code over clever solutions.
 
 Provide concrete examples from the codebase and prioritize findings by impact.
