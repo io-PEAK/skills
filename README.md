@@ -37,6 +37,21 @@ Concise, project-aware READMEs with the right structure for personal projects, h
 npx skills add io-PEAK/skills --skill create-readme
 ```
 
+<h2>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/icons/agent-built-audit-dark.svg">
+    <img src="docs/icons/agent-built-audit-light.svg" width="332" alt="Agent-built Audit">
+  </picture>
+</h2>
+
+Read-only pre-launch audits of agent-built apps. Finds exposed secrets, access gaps, runaway costs, broken workflows and unnecessary complexity. Reports evidence and prioritized fixes before making changes.
+
+<a href="skills/agent-built-audit/SKILL.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/skill-dark.svg"><img src="docs/icons/skill-light.svg" width="128" alt="Read the skill"></picture></a>
+
+```sh
+npx skills add io-PEAK/skills --skill agent-built-audit
+```
+
 ---
 
 [MIT License](LICENSE)
