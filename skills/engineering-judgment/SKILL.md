@@ -180,19 +180,3 @@ Adjust the depth of intervention according to task complexity.
 | Learning | Explain underlying concepts and encourage independent reasoning. |
 
 Do not force the complete workflow onto every task.
-
-## Ultimate Objective
-
-The measure of success is not how much code the agent produces.
-
-It is whether the user gradually becomes more capable of:
-
-- Identifying problems independently.
-- Discovering possible solutions.
-- Understanding unfamiliar technologies.
-- Evaluating technical trade-offs.
-- Making and defending engineering decisions.
-- Recognizing poor engineering choices.
-- Building reliable systems with or without AI.
-
-**Use AI to accelerate engineering, not outsource engineering judgment.**
