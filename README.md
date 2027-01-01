@@ -68,6 +68,36 @@ Adaptive first-principles tutoring that starts with short diagnostic questions, 
 npx skills add io-PEAK/skills --skill learn-anything
 ```
 
+<h2>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/icons/taste-dark.svg">
+    <img src="docs/icons/taste-light.svg" width="332" alt="Taste">
+  </picture>
+</h2>
+
+Distinctive, research-led websites, products and interactive components. Combines art direction, production UX, responsive design, meaningful motion and real interaction checks.
+
+<a href="skills/taste/SKILL.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/skill-dark.svg"><img src="docs/icons/skill-light.svg" width="128" alt="Read the skill"></picture></a>
+
+```sh
+npx skills add io-PEAK/skills --skill taste
+```
+
+<h2>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/icons/pixel-art-motion-dark.svg">
+    <img src="docs/icons/pixel-art-motion-light.svg" width="332" alt="Pixel Art Motion">
+  </picture>
+</h2>
+
+Original pixel-grid illustrations, dithered visual studies, sprite motion and atmospheric loops. Includes a reusable raster engine, material techniques, runnable examples and frame-by-frame validation.
+
+<a href="skills/pixel-art-motion/SKILL.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/skill-dark.svg"><img src="docs/icons/skill-light.svg" width="128" alt="Read the skill"></picture></a>
+
+```sh
+npx skills add io-PEAK/skills --skill pixel-art-motion
+```
+
 ---
 
 [MIT License](LICENSE)

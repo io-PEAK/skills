@@ -1,0 +1,601 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pixel Loom · Original studies</title><style>
+:root{color-scheme:dark;background:#101824;color:#e9d9bc;font:14px system-ui}body{min-height:100svh;margin:0;display:grid;place-items:center}main{width:min(1000px,100%);padding:20px;box-sizing:border-box}#surface{display:flex;justify-content:center;align-items:center;min-width:0}canvas{display:block;max-width:100%;height:auto;aspect-ratio:8/5;image-rendering:pixelated;image-rendering:crisp-edges;outline:1px solid #34434b;background:#111e31}header,footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}header{margin-bottom:14px}footer{margin-top:14px}nav{display:flex;gap:4px}button{background:transparent;color:inherit;border:1px solid #526169;border-radius:4px;padding:8px 12px;font:inherit;cursor:pointer}button[aria-pressed="true"]{background:#dfcc9d;color:#182333;border-color:#dfcc9d}button:focus-visible,input:focus-visible{outline:2px solid #e0af72;outline-offset:3px}h1{font-size:18px;font-weight:500;margin:0}small{color:#a4a49d}label{display:flex;align-items:center;gap:8px;font-size:13px}[hidden]{display:none!important}input{accent-color:#e0af72}a{color:#e0af72}section{min-width:0}@media(max-width:500px){main{padding:12px}footer{justify-content:flex-start}nav{width:100%}nav button{flex:1}}
+</style></head><body><main><header><h1>Pixel Loom</h1><nav aria-label="Scene"><button data-scene="0" aria-pressed="true">Last light</button><button data-scene="1" aria-pressed="false">Tidekeeper</button><button data-scene="2" aria-pressed="false">Nightwatch</button></nav></header><section id="surface"><canvas id="art" width="320" height="200" role="img" aria-label="Original animated pixel art scene"></canvas></section><footer><small id="meta"></small><button id="pause" aria-pressed="false">Pause</button><label>Rain <input id="rain" type="checkbox" checked></label><label>Motion <input id="strength" type="range" min="0.1" max="1.5" value="1" step=".1"></label></footer></main><script>
+const core=(()=>{// Pixel Loom: index-native raster drawing & compositing, browser and Node.
+const TRANSPARENT=255;
+const TAU=Math.PI*2;
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const mod=(n,m)=>((n%m)+m)%m;
+function rng(seed=1){let s=seed>>>0;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};}
+const hash=(x,y,seed=1)=>{let n=Math.imul(x+seed*71,374761393)+Math.imul(y+seed*17,668265263)|0;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;};
+const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+const ordered=(x,y,amount)=>bayer[mod(y,4)*4+mod(x,4)]<amount*16;
+class Raster{
+ constructor(w,h,fill=TRANSPARENT){if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1)throw Error('invalid raster dimensions');this.w=w;this.h=h;this.p=new Uint8Array(w*h);this.p.fill(fill);}
+ clone(){let q=new Raster(this.w,this.h);q.p.set(this.p);return q;}
+ at(x,y){x=Math.round(x);y=Math.round(y);return x>=0&&y>=0&&x<this.w&&y<this.h?this.p[y*this.w+x]:TRANSPARENT;}
+ dot(x,y,c){x=Math.round(x);y=Math.round(y);if(x>=0&&y>=0&&x<this.w&&y<this.h)this.p[y*this.w+x]=c;}
+ rect(x,y,w,h,c){x=Math.round(x);y=Math.round(y);w=Math.round(w);h=Math.round(h);let l=Math.max(0,x),r=Math.min(this.w,x+w);if(r<=l||h<=0)return;for(let j=Math.max(0,y);j<Math.min(this.h,y+h);j++)this.p.fill(c,j*this.w+l,j*this.w+r);}
+ line(x0,y0,x1,y1,c,thick=1){x0=Math.round(x0);y0=Math.round(y0);x1=Math.round(x1);y1=Math.round(y1);const dx=Math.abs(x1-x0),sx=x0<x1?1:-1,dy=-Math.abs(y1-y0),sy=y0<y1?1:-1;let e=dx+dy;for(;;){if(thick===1)this.dot(x0,y0,c);else this.rect(x0-(thick>>1),y0-(thick>>1),thick,thick,c);if(x0===x1&&y0===y1)break;let e2=e*2;if(e2>=dy){e+=dy;x0+=sx;}if(e2<=dx){e+=dx;y0+=sy;}}}
+ path(points,c,thick=1){for(let i=1;i<points.length;i++)this.line(...points[i-1],...points[i],c,thick);}
+ polygon(pts,c){let ys=pts.map(p=>p[1]);for(let y=Math.max(0,Math.ceil(Math.min(...ys)));y<=Math.min(this.h-1,Math.floor(Math.max(...ys)));y++){let xs=[];for(let i=0,j=pts.length-1;i<pts.length;j=i++){const [a,b]=pts[j],[d,e]=pts[i];if((b<=y&&e>y)||(e<=y&&b>y))xs.push(a+(y-b)*(d-a)/(e-b));}xs.sort((a,b)=>a-b);for(let i=0;i+1<xs.length;i+=2)this.rect(Math.ceil(xs[i]),y,Math.floor(xs[i+1])-Math.ceil(xs[i])+1,1,c);}}
+ ellipse(cx,cy,rx,ry,c){for(let y=Math.ceil(cy-ry);y<=Math.floor(cy+ry);y++){let a=rx*Math.sqrt(Math.max(0,1-((y-cy)/ry)**2));this.rect(Math.ceil(cx-a),y,Math.floor(cx+a)-Math.ceil(cx-a)+1,1,c);}}
+ texture(mask,c,fn){if(mask.w!==this.w||mask.h!==this.h)throw Error('mask dimensions differ');for(let y=0;y<this.h;y++)for(let x=0;x<this.w;x++)if(mask.at(x,y)!==TRANSPARENT&&fn(x,y))this.dot(x,y,c);}
+ stamp(layer,ox=0,oy=0,mask=null){if(mask&&(mask.w!==this.w||mask.h!==this.h))throw Error('mask dimensions differ');for(let y=0;y<layer.h;y++)for(let x=0;x<layer.w;x++){let i=layer.at(x,y);if(i!==TRANSPARENT&&(!mask||mask.at(x+ox,y+oy)!==TRANSPARENT))this.dot(x+ox,y+oy,i);}return this;}
+ rgba(palette){let out=new Uint8ClampedArray(this.p.length*4);for(let i=0;i<this.p.length;i++){let s=this.p[i];if(s===TRANSPARENT)continue;let c=palette[s];if(!c)throw Error('unmapped palette index '+s);out.set([c[0],c[1],c[2],255],4*i);}return out;}
+}
+const layer=(w,h,draw)=>{let r=new Raster(w,h);draw(r);return r;};
+function palette(hex){if(hex.length<2||hex.length>254)throw Error('expected 2–254 colors');return hex.map(v=>{let s=v.replace('#','');if(!/^[0-9a-f]{6}$/i.test(s))throw Error('invalid color '+v);return [0,2,4].map(i=>parseInt(s.slice(i,i+2),16));});}
+function composite(w,h,layers){let p=new Raster(w,h);for(let l of layers)p.stamp(l);return p;}
+function phase(time,period){return mod(time,period)/period;}
+function cycleIndex(length,time,period,offset=0){return Math.floor(phase(time+offset,period)*length);}
+function reflection({target,source,mask,horizon,period,time,remap,stretch=1.7,amplitude=3,seed=5}){
+ const p=phase(time,period)*TAU;for(let y=horizon;y<target.h;y++){let d=y-horizon,sy=Math.max(0,Math.round(horizon-1-d/stretch));for(let x=0;x<target.w;x++){
+  if(mask.at(x,y)===TRANSPARENT)continue;
+  let wave=Math.round(Math.sin(p*2+d*.38+x*.031)*amplitude*(.35+d/target.h)+Math.sin(p-d*.14+x*.12)*1.3);
+  let i=source.at(clamp(x+wave,0,source.w-1),sy);let v=remap[i];
+  if(v!==undefined&&v!==TRANSPARENT&&hash(x>>2,y,seed)<.78-d*.002)target.dot(x,y,v);
+ }}
+}
+function rain({target,time,period,count,seed,colors,region=null,dx=35,dy=220,len=3}){
+ const gen=rng(seed);const t=phase(time,period);for(let i=0;i<count;i++){let x0=gen()*target.w,y0=gen()*target.h,k=1+Math.floor(gen()*2),off=gen();let q=t*k+off;let y=Math.floor(mod(y0+target.h*q,target.h));let x=Math.floor(mod(x0+y*dx/Math.max(1,dy),target.w));if(!region||region.at(x,y)!==TRANSPARENT)target.line(x,y,x+Math.sign(dx),y+len+(k-1)*2,colors[i%colors.length]);}
+}
+
+// Shared clock for a falling object and the receiving surface's response.
+function contactState(time,period,{cycles=1,impact=0,fall=.25,response=.5}={}){
+ const interval=period/cycles;
+ if(!Number.isFinite(period)||period<=0||!Number.isInteger(cycles)||cycles<1||
+    !Number.isFinite(impact)||!Number.isFinite(time)||!Number.isFinite(fall)||!Number.isFinite(response)||
+    fall<=0||response<0||fall+response>interval+1e-9)throw Error('invalid contact schedule');
+ // Snap only floating-point noise so equivalent loop times select the same stage.
+ const local=mod(Math.round(mod(mod(time,period)-impact,interval)*1e9)/1e9,interval);
+ if(local<response)return {kind:'response',progress:local/response};
+ if(local>=interval-fall)return {kind:'fall',progress:(local-interval+fall)/fall};
+ return {kind:'rest',progress:0};
+}
+function rainContact({target,time,period,event,airMask,surfaceMask,dropColor,rippleColors,maxRadius=5,tail=.10}){
+ if(![event.from,event.to].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!airMask||!surfaceMask||
+    [airMask,surfaceMask].some(m=>m.w!==target.w||m.h!==target.h)||
+    !Array.isArray(rippleColors)||!rippleColors.length||!Number.isFinite(maxRadius)||maxRadius<1||!Number.isFinite(tail)||tail<=0||tail>1)
+    throw Error('invalid contact geometry');
+ const state=contactState(time,period,event),[x,y]=event.to;
+ const paint=(draw,mask)=>{
+  const dot=(x,y,c)=>{x=Math.round(x);y=Math.round(y);if(mask.at(x,y)!==TRANSPARENT)target.dot(x,y,c);};
+  draw({dot,line(...args){Raster.prototype.line.call(this,...args);}});
+ };
+ if(state.kind==='fall'){
+  const at=p=>event.from.map((v,i)=>v+(event.to[i]-v)*p);
+  paint(r=>r.line(...at(Math.max(0,state.progress-tail)),...at(state.progress),dropColor),airMask);
+ }else if(state.kind==='response'){
+  const p=state.progress,c=rippleColors[Math.min(rippleColors.length-1,Math.floor(p*rippleColors.length))];
+  const radius=Math.floor(p*maxRadius);
+  paint(r=>{
+   if(radius===0){r.dot(x,y,c);if(p<.12)r.dot(x,y-1,c);return;}
+   const half=Math.max(1,Math.floor(radius*.55));
+   r.line(x-radius,y,x-radius+half,y,c);r.line(x+radius-half,y,x+radius,y,c);
+   if(radius>=3){r.line(x-half,y-1,x+half,y-1,c);if(p<.8)r.dot(x,y+1,c);}
+  },surfaceMask);
+ }
+ return state;
+}
+
+return {Raster,layer,palette,composite,ordered,hash,rng,reflection,phase,mod,TAU,clamp,TRANSPARENT,rain,cycleIndex,contactState,rainContact};})();
+const scenes=[(()=>{const {Raster,layer,palette,composite,ordered,hash,rng,reflection,phase,mod,TAU,clamp,TRANSPARENT,contactState,rainContact}=core;
+
+const W=320,H=200,PERIOD=8;
+// Roles are intentional, never interpolated: cold sky and water ramps, muted
+// stone and amber lighting with shared highlights. All pixels use this palette.
+const colors=palette(['#0b1422','#111e31','#192a3d','#23344f','#31475e','#415c71','#60798a','#82919a','#9b9590','#b6aea0','#171d26','#252a34','#383b41','#4c4b44','#696458','#87765e','#a18b68','#c4a47a','#9b5037','#c57943','#e8a35b','#f6ce87','#fff2c2','#254458','#34566e','#597e91','#95b1b0','#8d5448']);
+const ink=0,deep=1,navy=2,blue=3,slate=4,steel=5,mist=6,gray=7,warmgray=8,pale=9,black=10,shadow=11,stone=12,mid=13,rock=14,sand=15,trim=16,beige=17,rust=18,amber=19,gold=20,light=21,white=22,water=23,teal=24,cyan=25,foam=26,brick=27;
+const xy=(a)=>a.map(([x,y])=>[x,y]);
+const sky=layer(W,H,s=>{
+ // Uneven atmospheric horizontal ramps; sparse ordered dither at transitions, not random noise.
+ const bands=[[0,blue],[30,slate],[49,steel],[70,mist],[94,gray]];
+ for(let y=0;y<121;y++){let j=0;while(j+1<bands.length&&y>=bands[j+1][0])j++;let a=bands[j],b=bands[Math.min(j+1,bands.length-1)],f=b===a?0:Math.max(0,(y-(b[0]-13))/13);for(let x=0;x<W;x++)s.dot(x,y,f>0&&ordered(x,y,f)?b[1]:a[1]);}
+ const cloud=[[[0,14],[27,18],[45,14],[64,19],[93,18],[111,22],[140,24],[114,28],[80,26],[62,31],[34,26],[0,28]],[[155,9],[181,13],[203,9],[229,16],[252,13],[270,18],[291,17],[320,22],[320,27],[288,23],[254,24],[221,20],[190,18],[161,15]],[[6,48],[34,40],[69,42],[85,37],[111,41],[139,43],[168,48],[143,51],[118,49],[87,53],[53,48],[24,54],[0,53]],[[175,49],[196,43],[223,45],[258,39],[275,43],[299,43],[320,46],[320,52],[289,50],[257,53],[220,50],[198,54]]];
+ for(let i=0;i<cloud.length;i++){let c=cloud[i];s.polygon(c,i<2?navy:blue);let m=layer(W,H,q=>q.polygon(c,0));s.texture(m,i<2?blue:slate,(x,y)=>ordered(x,y,.31)&&Math.sin(x*.17+y*.64)>.37);}
+ // Deliberately broken cloud edges and directional thin mist clusters.
+ let rr=rng(190);for(let j=0;j<180;j++){let x=Math.floor(rr()*W),y=8+Math.floor(rr()*57),v=s.at(x,y);
+  if(v!==navy&&v!==blue&&v!==slate)continue;
+  const wave=Math.sin(x*.065+y*.24)+Math.cos(x*.12-y*.38);
+  if(wave>.85&&rr()>.4){let l=3+Math.floor(rr()*9);for(let i=0;i<l;i++){let a=s.at(x+i,y);if(a===v)s.dot(x+i,y,v===navy?blue:v===blue?slate:steel);}}
+ }
+ // Moon behind ragged clouds; a true modest disc, not a large glowing effect.
+ s.ellipse(252,29,6,6,gray);s.ellipse(252,29,5,5,pale);s.ellipse(254,27,3,4,gray);s.line(240,32,267,32,steel);s.line(243,33,263,33,steel);s.line(247,34,264,34,slate);
+});
+function ridge(points,base,c,seed){return layer(W,H,s=>{s.polygon([...points,[320,base],[0,base]],c);let rand=rng(seed);for(let i=0;i<75;i++){let x=Math.floor(rand()*W),y=Math.floor(56+rand()*44);if(s.at(x,y)===c)s.line(x,y,x+Math.floor(rand()*4),y+1,c===navy?blue:slate);}});}
+const far=ridge([[0,75],[13,71],[21,66],[28,68],[43,57],[54,52],[64,58],[73,55],[86,64],[102,58],[111,63],[128,53],[139,58],[147,54],[157,66],[172,60],[191,65],[199,57],[218,60],[230,50],[248,57],[264,55],[287,67],[308,59],[320,62]],116,slate,12);
+const midhill=ridge([[0,89],[20,83],[40,86],[58,74],[70,83],[90,80],[106,85],[128,82],[151,76],[171,81],[188,75],[205,83],[224,81],[234,71],[246,78],[260,71],[274,75],[292,82],[310,78],[320,82]],117,blue,88);
+const hillshade=layer(W,H,s=>{
+ const rand=rng(770);for(let i=0;i<550;i++){let x=Math.floor(rand()*W),y=56+Math.floor(rand()*51),v=midhill.at(x,y),f=far.at(x,y);if(v!==TRANSPARENT&&Math.cos(x*.084-y*.17)+Math.sin(x*.051+y*.19)>.72){let l=1+Math.floor(rand()*4);for(let k=0;k<l;k++)if(midhill.at(x+k,y)===v)s.dot(x+k,y,navy);}else if(v===TRANSPARENT&&f!==TRANSPARENT&&Math.sin(x*.11-y*.23)>.7){s.line(x,y,x+Math.floor(rand()*3),y+1,blue);}}
+ // Far treeline forms a soft ragged silhouette.
+ for(let x=120;x<W;x+=2){let top=93+Math.floor(7*hash(x>>2,2,55));let h=3+Math.floor(hash(x,4,33)*6);s.rect(x,top,2,h,navy);s.dot(x,top-1,navy);}
+});
+const town=layer(W,H,s=>{
+ // Far-shore low terraces, broken roof angles, chimneys and dark window recesses.
+ let r=rng(499);let x=129;
+ while(x<322){let w=5+Math.floor(r()*12),h=5+Math.floor(r()*13),y=110-h,c=[navy,blue,shadow,slate][Math.floor(r()*4)];s.rect(x,y,w,h,c);s.polygon([[x-1,y],[x+(w>>1),y-3-Math.floor(r()*3)],[x+w,y]],navy);s.rect(x+1,y+1,1,h-1,slate);if(r()>.6)s.rect(x+w-3,y-4,2,4,navy);
+ for(let j=y+3;j<108;j+=4)for(let k=x+2;k<x+w-1;k+=4){s.rect(k,j,2,2,navy);if(r()>.77)s.dot(k,j,r()>.5?gold:amber);}x+=w+1;}
+ // Two distinct nearer fishing sheds across the water; value grouping, roof overhang and shutters.
+ s.polygon([[235,93],[252,84],[269,91],[272,109],[235,110]],navy);s.rect(238,95,27,15,shadow);s.polygon([[233,94],[252,84],[273,93],[270,95],[234,96]],deep);
+ s.line(235,94,251,87,blue);s.rect(241,98,4,7,navy);s.rect(248,98,5,6,amber);s.dot(249,99,gold);s.rect(259,99,4,10,deep);
+ s.polygon([[280,99],[296,91],[310,98],[311,109],[280,109]],navy);s.rect(283,100,23,10,stone);s.polygon([[278,100],[296,90],[314,99],[310,101],[282,101]],deep);s.rect(286,102,3,4,navy);s.rect(300,102,3,4,amber);s.dot(301,103,gold);
+ s.rect(0,111,W,7,shadow);s.line(0,111,W-1,111,rock);for(let x=0;x<W;x++){if(hash(x,111,3)>.7)s.dot(x,112,sand);if(hash(x,114,5)>.64)s.dot(x,114,mid);}
+ for(let i=0;i<6;i++){let x=160+i*28;s.line(x,95,x,111,shadow);s.line(x-3,95,x+3,95,shadow);s.dot(x-3,96,gold);}
+});
+const house=layer(W,H,s=>{
+ // Main subject: a weathered timber signal shelter, asymmetric roof,
+ // observed perspective and a deep interior. Deliberate clusters & trims.
+ s.polygon([[22,66],[40,63],[40,110],[22,110]],shadow);
+ s.polygon([[40,63],[131,63],[150,80],[150,109],[40,110]],stone);
+ s.polygon([[131,63],[150,79],[150,109],[130,109]],shadow);
+ s.polygon([[30,65],[70,41],[123,41],[155,68],[148,73],[120,52],[69,52],[30,75]],black);
+ s.polygon([[32,64],[70,43],[122,43],[150,66],[142,66],[119,48],[73,48]],mid);
+ s.polygon([[26,66],[69,45],[121,45],[153,68],[28,68]],mid);
+ s.polygon([[29,64],[70,46],[119,46],[149,65]],rock);
+ s.line(26,67,153,67,black,2);s.line(30,65,150,65,trim);
+ s.polygon([[32,68],[68,49],[68,67]],stone);
+ // Standing seam roof, irregular patches under the warm eave.
+ for(let x=42;x<143;x+=8){let t=(x-42)/101,xx=Math.round(72+t*47);s.line(x,64,xx,48,mid);if(x%3===0)s.dot(x,63,sand);}
+ // Roof texture follows individual slopes. Short streaks avoid random noise.
+ for(let y=48;y<65;y++)for(let x=32;x<150;x++){
+  if(s.at(x,y)===rock&&hash(x>>1,y>>1,51)>.77&&Math.sin(x*.31+y*.9)>.1)s.dot(x,y,sand);
+  else if(s.at(x,y)===mid&&hash(x>>2,y,64)>.86)s.dot(x,y,stone);
+ }
+ s.line(33,63,68,47,trim);s.line(74,46,117,46,sand);
+ s.rect(86,32,9,14,shadow);s.rect(85,31,11,2,black);s.line(87,33,87,44,rock);s.line(95,37,95,45,deep);
+ // Wall and board lines, eaves, horizontal timber trim.
+ s.rect(38,69,94,39,mid);for(let y=72;y<108;y+=4){s.line(39,y,130,y,stone);for(let x=39;x<130;x+=11)if(hash(x,y,111)>.53)s.dot(x,y,rock);}
+ s.rect(39,69,3,40,stone);s.rect(65,68,2,41,shadow);s.rect(103,69,2,40,shadow);s.rect(129,68,3,41,stone);
+ // Lamp-lit timbers brighten locally, shadows persist near structural beams.
+ for(let y=74;y<106;y++)for(let x=39;x<130;x++){
+  const v=s.at(x,y);if(v!==mid&&v!==stone&&v!==rock)continue;
+  let d=Math.min(Math.hypot((x-51)*1.10,(y-86)*.76),Math.hypot((x-83)*.9,(y-86)*.76),Math.hypot((x-117)*1.1,(y-86)*.76));
+  let glow=Math.max(0,1-d/17);
+  if(glow>.27&&ordered(x,y,glow*.6))s.dot(x,y,v===stone?mid:v===mid?rock:sand);
+  else if(hash(x>>2,y,102)>.93)s.dot(x,y,shadow);
+ }
+ s.rect(37,69,96,2,trim);s.rect(36,106,98,3,shadow);s.line(38,105,131,105,trim);
+ // lit recessed windows vary because the interior is occupied but no character is invented.
+ function window(x,y,w,h){
+  s.rect(x-2,y-2,w+4,h+4,shadow);s.rect(x-1,y-1,w+2,h+2,trim);s.rect(x,y,w,h,amber);
+  s.rect(x+1,y+1,w-2,5,gold);s.rect(x+1,y+6,w-2,h-9,light);
+  s.rect(x+1,y+h-5,w-2,4,rust);
+  s.rect(x+2,y+3,2,h-5,sand);s.rect(x+w-4,y+4,3,h-5,gold);
+  s.line(x+(w>>1),y,x+(w>>1),y+h-1,shadow);s.line(x,y+Math.round(h*.55),x+w-1,y+Math.round(h*.55),mid);s.line(x-2,y+h+2,x+w+1,y+h+2,beige);
+  s.rect(x+2,y+2,1,3,white);s.dot(x+w-3,y+7,white);
+ }
+ window(44,77,15,19);window(72,77,23,19);window(109,77,16,19);
+ // Interior silhouettes are tiny purposeful shapes. The scene is inhabited without making characters dominant.
+ s.rect(47,80,2,8,sand);s.rect(54,80,2,7,sand);s.rect(47,92,4,3,rust);
+ s.path([[72,85],[76,85],[78,81],[80,81]],rust);s.rect(77,93,4,3,stone);s.dot(78,90,light);
+ s.ellipse(87,86,2,2,rust);s.polygon([[86,88],[89,88],[91,95],[85,95]],rust);s.line(86,91,83,93,rust);
+ s.rect(112,81,2,6,sand);s.rect(121,80,2,7,sand);s.rect(113,92,8,3,rust);
+ s.line(71,98,96,98,trim);s.line(44,98,60,98,trim);s.line(108,98,126,98,trim);
+ // Narrow glass door and transom.
+ s.rect(96,77,8,29,shadow);s.rect(97,78,6,13,amber);s.rect(98,80,4,7,light);s.line(98,86,102,86,mid);s.rect(98,94,4,10,stone);s.dot(101,93,gold);
+ // Gable vent and hanging station sign, pictorial no pseudo-writing.
+ s.rect(86,56,15,7,shadow);s.line(89,58,98,58,trim);s.line(89,60,98,60,mid);
+ s.rect(43,70,21,4,shadow);s.line(47,72,59,72,trim);
+ // Side wall wooden boards and recessed opening.
+ for(let y=79;y<108;y+=4)s.line(132,y,149,y+1,black);s.rect(136,82,9,19,black);s.rect(137,83,7,10,stone);s.dot(142,96,trim);s.rect(149,80,1,29,black);
+ // Foundation and planked wet walkway, steps with perspective.
+ s.polygon([[14,109],[151,109],[161,116],[5,116]],rock);s.polygon([[5,116],[161,116],[165,121],[0,121]],mid);
+ for(let x=1;x<161;x+=12)s.line(x,117,x-3,120,stone);
+ // Stone texture and elongated puddle highlight under the windows.
+ for(let y=109;y<122;y++)for(let x=0;x<165;x++){
+  let v=s.at(x,y);if(v!==rock&&v!==mid&&v!==stone)continue;let n=hash(x>>1,y,851);
+  if(n>.86)s.dot(x,y,shadow);else if(n<.11)s.dot(x,y,trim);
+  if(y>=112&&Math.abs(x-82)<47&&hash(x>>3,y,26)>.72)s.dot(x,y,y<116?sand:trim);
+ }
+ s.line(7,116,160,116,trim);s.rect(95,109,12,2,beige);s.rect(92,111,18,2,trim);s.rect(90,113,22,2,sand);
+ // Bench and crates, under the window.
+ s.rect(45,100,16,2,shadow);s.rect(47,102,2,6,black);s.rect(58,102,2,6,black);
+ s.rect(117,100,12,7,shadow);s.rect(118,101,9,5,sand);s.line(118,101,126,105,rock);s.line(126,101,118,105,rock);
+ // Left telegraph pole; wires are intentional catenaries.
+ s.rect(12,28,3,87,black);s.line(12,28,12,114,rock);s.rect(6,34,15,2,black);s.rect(16,42,11,2,shadow);for(let x=7;x<22;x+=6)s.dot(x,33,mid);
+ s.path([[0,18],[12,24],[40,34],[66,41],[91,45],[119,46],[151,43],[184,38],[218,32],[251,25],[283,18],[319,10]],navy);
+ s.path([[0,26],[12,34],[45,42],[77,48],[116,50],[149,47],[182,42],[216,34],[251,25],[283,18],[319,12]],shadow);
+ // Isolated amber lamp beside landing, with a defined physical fixture.
+ s.rect(165,70,2,48,black);s.line(165,72,166,116,rock);s.path([[166,72],[168,67],[173,67],[176,70]],black);s.polygon([[173,70],[179,70],[180,73],[172,73]],shadow);s.rect(173,73,6,3,gold);s.rect(174,73,4,2,white);s.dot(176,76,amber);
+ // narrow bollards with rope at the embankment.
+ for(let x of [8,82,159,182,208,234,267,297]){s.rect(x,113,3,8,black);s.dot(x,113,trim);}
+ for(let x of [182,208,234,267])s.path([[x+2,116],[x+12,119],[x+23,117]],stone);
+});
+const tree=layer(W,H,s=>{
+ // A wind-bent alder over the far quay, naturally branched with bounded leaves.
+ s.path([[312,117],[308,104],[309,91],[304,79],[297,69],[289,63]],deep,4);
+ s.path([[308,108],[314,98],[317,87],[319,80]],deep,3);
+ s.path([[306,93],[294,87],[283,84],[273,75]],deep,2);s.path([[306,84],[314,72],[317,63]],deep,2);
+ s.path([[296,70],[299,60],[295,53]],deep,2);s.path([[288,63],[279,61],[274,55]],deep);
+ s.path([[306,79],[298,78],[290,72]],navy);
+ let r=rng(713);for(let [cx,cy,rx,ry] of [[296,57,11,8],[281,61,9,7],[310,66,13,11],[285,77,13,7],[315,79,13,9],[277,76,8,5]]){
+  for(let i=0;i<Math.round(rx*ry*1.1);i++){let ang=r()*TAU,a=Math.sqrt(r()),x=Math.round(cx+Math.cos(ang)*rx*a),y=Math.round(cy+Math.sin(ang)*ry*a);let c=r()>.88?blue:r()>.55?navy:deep;s.rect(x,y,1+(r()>.75?2:0),1+(r()>.75?1:0),c);}
+ }
+ s.line(309,107,311,116,blue);
+});
+const upper=composite(W,H,[sky,far,midhill,hillshade,town,house,tree]);
+const mask=layer(W,H,s=>s.polygon([[0,121],[165,121],[165,118],[320,118],[320,200],[0,200]],0));
+const waterbase=layer(W,H,s=>{
+ for(let y=118;y<H;y++){let d=y-118;let v=d<8?water:d<30?navy:deep;s.rect(0,y,W,1,v);
+  let rand=rng(18+y*718);let x=-5;while(x<W){let l=2+Math.floor(rand()*(5+d*.19)),gap=2+Math.floor(rand()*(3+d*.13));let q=rand();let c=q>.84?teal:q>.55?water:q>.24?navy:deep;
+  if(q>.18)s.rect(x,y,l,1,c);x+=l+gap;}
+ }
+});
+const foreground=layer(W,H,s=>{
+ // A boat crossing the opposite side of the canal: silhouette, plank, gunwale & rope.
+ s.polygon([[222,144],[271,140],[288,144],[279,153],[239,155]],deep);
+ s.polygon([[229,145],[269,142],[284,144],[275,147],[239,149]],stone);
+ s.path([[222,144],[241,148],[277,145],[288,144]],rock);
+ s.line(239,149,274,147,shadow);s.line(245,147,245,154,black);s.line(263,145,268,152,black);
+ s.path([[224,145],[237,152],[248,154],[270,151],[284,146]],navy);
+ s.line(239,150,277,148,mid);s.line(242,152,273,150,stone);s.dot(235,148,trim);
+ s.rect(250,147,9,2,black);s.rect(250,147,8,1,rock);s.path([[245,150],[253,151],[259,150],[263,151]],navy);
+ s.polygon([[232,143],[245,135],[257,135],[263,142]],shadow);s.line(245,135,257,135,trim);
+ s.path([[228,143],[219,138],[211,131],[208,121]],shadow);s.dot(273,145,sand);
+ // Close wet stone quay to frame the water, low and asymmetric.
+ s.polygon([[0,171],[13,173],[27,180],[41,178],[55,187],[71,185],[84,193],[108,199],[0,200]],ink);
+ s.path([[0,171],[13,173],[27,180],[41,178],[55,187],[71,185],[84,193],[108,199]],shadow,2);
+ s.polygon([[0,175],[12,175],[26,182],[39,180],[53,188],[69,187],[81,194],[103,199],[0,200]],black);
+ for(let y=178;y<200;y++)for(let x=0;x<108;x++)if(s.at(x,y)===black&&hash(x>>1,y,19)>.83)s.dot(x,y,shadow);
+ // Reeds in the close plane, clustered instead of randomly decorating the frame.
+ let r=rng(77);for(let j=0;j<24;j++){let x=Math.floor(r()*52),yb=180+Math.floor(r()*18),h=8+Math.floor(r()*24),tip=x-3+Math.floor(r()*8);s.path([[x,yb],[x+(tip-x)*.4,yb-h*.55],[tip,yb-h]],ink);if(r()>.35)s.line(tip,yb-h,tip+2,yb-h-4,black);}
+ s.path([[319,200],[306,182],[307,168],[312,156]],ink,3);for(let j=0;j<12;j++){let x=291+Math.floor(r()*29),h=8+Math.floor(r()*25);s.path([[x,200],[x-2,190],[x-5,200-h]],ink);}
+});
+// Visible receiving surfaces and annotated contact points.
+const wetContactMask=layer(W,H,r=>{
+ for(let y=118;y<H;y++)for(let x=0;x<W;x++)if(mask.at(x,y)!==TRANSPARENT&&foreground.at(x,y)===TRANSPARENT)r.dot(x,y,0);
+});
+const eaveContactMask=layer(W,H,r=>r.polygon([[147,109],[159,109],[162,116],[147,116]],0));
+const openRain=layer(W,H,r=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(foreground.at(x,y)===TRANSPARENT&&house.at(x,y)===TRANSPARENT&&tree.at(x,y)===TRANSPARENT)r.dot(x,y,0);});
+const eaveAir=layer(W,H,r=>r.rect(151,68,5,46,0));
+const events=(()=>{let gen=rng(4881),list=[];for(let i=0;i<30;i++){
+ let x=8+Math.floor(gen()*304),y=123+Math.floor(gen()*72),impact=gen()*2;
+ if(wetContactMask.at(x,y)===TRANSPARENT)continue;
+ list.push({from:[x-4,y-30],to:[x,y],cycles:4,impact,fall:.30,response:.65});
+ }return list;})();
+const eaveEvents=[{from:[152,68],to:[153,113],cycles:4,impact:.18,fall:.44,response:.32},
+ {from:[152,68],to:[154,114],cycles:4,impact:1.14,fall:.43,response:.32}];
+const remap={[gray]:water,[mist]:water,[slate]:navy,[steel]:water,[navy]:deep,[black]:ink,[shadow]:deep,[stone]:navy,[mid]:water,[rock]:water,[sand]:teal,[trim]:teal,[beige]:cyan,[rust]:brick,[amber]:rust,[gold]:amber,[light]:gold,[white]:light};
+const staticLayers={sky,far,midhill,hillshade,town,house,tree,waterbase,foreground,waterMask:mask,wetContactMask,eaveContactMask,eaveAir};
+function render(time,{intensity=1,rain=true,ambient=true,contacts=true}={}){
+ let t=phase(time,PERIOD)*TAU,base=upper.clone();
+ let wet=waterbase.clone();reflection({target:wet,source:upper,mask,horizon:118,period:PERIOD,time,remap,stretch:2.2,amplitude:3.2*intensity,seed:17});
+ // Long, broken light pools, centered on real windows/lamp, not arbitrary sparkles.
+ for(let y=121;y<H;y++){let d=y-121;for(let [cx,width] of [[51,7],[83,9],[117,6],[176,3]]){
+  let s=Math.sin(y*.61+t*2+cx)*(.9+d*.034);let x=Math.round(cx+s);
+  let spread=width+Math.floor(d*.05),n=hash(cx,y,3);if(n<.24||Math.sin(y*.78-t*3)<-.56)continue;
+  let l=Math.max(1,Math.floor(spread*(.18+hash(cx,y,7)*.7)));
+  let c=d<12?gold:d<36?amber:rust;
+  for(let dx=-l;dx<=l;dx++)if(hash((x+dx)>>1,y,81)>.43&&mask.at(x+dx,y)!==TRANSPARENT)wet.dot(x+dx,y,c);
+  if(d<24&&n>.72)wet.dot(x,y,light);
+ }}
+ // Detached silver wave facets are elongated farther down the perspective plane.
+ for(let y=124;y<H;y++){for(let x=1;x<W-1;x+=2){let a=Math.sin(x*.082+y*.43-t*2)+Math.sin(x*.056-y*.23+t);if(a>1.74&&hash(x>>2,y,10)>.35){let len=1+Math.floor((y-118)/22);let col=y<146?teal:water;for(let k=0;k<len;k++)if(mask.at(x+k,y)!==TRANSPARENT&&wet.at(x+k,y)<=teal)wet.dot(x+k,y,col);}}}
+ base.stamp(wet,0,0,mask);base.stamp(foreground);
+ // Surface responses and falling streaks share an impact clock.
+ if(rain&&contacts&&intensity>0){
+  for(let e of events.slice(0,Math.min(events.length,Math.ceil(events.length*intensity))))rainContact({
+   target:base,time,period:PERIOD,event:e,airMask:openRain,surfaceMask:wetContactMask,
+   dropColor:steel,rippleColors:[cyan,teal,water],maxRadius:2+Math.floor((e.to[1]-118)*.065),tail:.16});
+  for(let e of eaveEvents)rainContact({target:base,time,period:PERIOD,event:e,airMask:eaveAir,surfaceMask:eaveContactMask,
+   dropColor:mist,rippleColors:[pale,trim,rock],maxRadius:3,tail:.13});
+ }
+ if(rain&&ambient&&intensity>0){
+  // Separate front-plane weather. No global brightness flicker.
+  let r=rng(805),ratio=phase(time,PERIOD);for(let i=0;i<Math.floor(65*Math.min(1.5,intensity));i++){
+   let xx=r()*W,yy=r()*H,offset=r(),scale=1+Math.floor(r()*3),q=ratio*scale+offset;
+   let y=Math.floor(mod(yy+q*H,H)),x=Math.round(mod(xx+y*.16,W));
+   let lit=x>158&&x<194&&y>75&&y<118,col=lit?(i%7===0?gold:trim):i%9===0?mist:i%3===0?steel:slate;
+   base.line(x,y,x+1,y+(scale>1?2:1),col);
+  }
+ }
+ // Distant window twinkles remain geographically fixed.
+ for(let i=0;i<5;i++){let x=157+i*29,y=107-(i%2)*4;if(Math.sin(t*(1+i%2)+i*1.3)>.35&&upper.at(x,y)===navy)base.dot(x,y,amber);}
+ return base;
+}
+
+return {W,H,PERIOD,colors,render};})(),(()=>{const {Raster,layer,palette,composite,ordered,hash,rng,reflection,phase,mod,TAU,clamp,TRANSPARENT,contactState,rainContact}=core;
+
+const W=320,H=200,PERIOD=10;
+const colors=palette(['#101925','#161f2d','#1f303e','#2b4252','#3b5867','#4f707a','#75908e','#a6a89a','#c4b59b','#d8b18b','#d89a6c','#c47758','#99524e','#6d4a53','#47434e','#292b39','#1c2430','#303641','#474c50','#66685f','#8b8471','#b0a183','#dfcc9d','#f8dc9b','#fff0be','#1c3645','#2c5361','#446f76','#70968f','#b1c0a3']);
+const [INK,SHADOW,DEEP,BLUE,SLATE,TEAL,HAZE,MIST,CREAM,PEACH,ORANGE,ROSE,RUST,PLUM,DUSK,VIOLET,CLIFF,ROCK,FACE,GRAY,STONE,SAND,GLINT,LAMP,WHITE,SEA,WATER,RIPPLE,FOAM,SURF]=Array.from({length:30},(_,i)=>i);
+const mix=(a,b,t)=>a+(b-a)*t;const smooth=t=>t*t*(3-2*t);
+function noise(x,y,seed=1){let X=Math.floor(x),Y=Math.floor(y),u=smooth(x-X),v=smooth(y-Y);return mix(mix(hash(X,Y,seed),hash(X+1,Y,seed),u),mix(hash(X,Y+1,seed),hash(X+1,Y+1,seed),u),v);}
+function fbm(x,y,seed=1){return .56*noise(x,y,seed)+.27*noise(x*2.03,y*2.03,seed+1)+.12*noise(x*4.11,y*4.11,seed+2)+.05*noise(x*8.17,y*8.17,seed+3);}
+const choose=(ramp,val,x,y)=>{let q=clamp(val,0,.99999)*(ramp.length-1),i=Math.floor(q),f=q-i;
+ // Solid, coherent pixel clusters first. Restrict ordered dither to narrow transition bands.
+ let step=f<.39?0:f>.61?1:(ordered(x,y,(f-.39)/.22)?1:0);
+ return ramp[Math.min(ramp.length-1,i+step)];};
+const sky=layer(W,H,s=>{
+ for(let y=0;y<119;y++)for(let x=0;x<W;x++){
+  let k=y/119, glow=Math.exp(-(((x-57)/113)**2));
+  // A composited twilight field: cooler zenith, warm horizon; no RGB interpolation.
+  let ramp=[BLUE,SLATE,TEAL,HAZE,MIST,CREAM,PEACH,ORANGE];
+  let v=.14+k*.57+(glow*.24)*k;
+  s.dot(x,y,choose(ramp,v,x,y));
+ }
+ // Painterly coherent clouds: warped multi-scale fields with directional clusters,
+ // lit on undersides facing the sun. Stepped values, not random pixel grit.
+ for(let y=0;y<111;y++)for(let x=0;x<W;x++){
+  let warp=fbm(x/73,y/35,42)-.5;
+  let a=fbm(x/65+warp*1.7,y/16+Math.sin(x/73)*.8,88);
+  let b=fbm(x/43,y/9,95);
+  let n=.73*a+.27*b;
+  let threshold=.535+.055*Math.sin(y/13)+.027*Math.cos(x/52);
+  if(n<threshold)continue;
+  let edge=fbm(x/65+warp*1.7,(y+2)/16+Math.sin(x/73)*.8,88);
+  let underside=edge<n-.018;
+  let vals=[DEEP,BLUE,DUSK,SLATE,TEAL,HAZE,MIST,PEACH,ORANGE];
+  let nrm=(n-threshold)*4.4;
+  let warm=Math.exp(-(((x-52)/130)**2))*clamp((y-45)/66,0,1);
+  let v=clamp(.30+warm*.43-nrm*.40+(underside?.15:0)+y*.0012,0,.99);
+  s.dot(x,y,choose(vals,v,x,y));
+ }
+ // Few directional highlights on lit cloud rims, clustered.
+ for(let y=58;y<102;y++)for(let x=7;x<165;x++){
+  let c=s.at(x,y);if((c===HAZE||c===PEACH)&&fbm(x/35,y/7,155)>.63&&ordered(x,y,.45))s.dot(x,y,CREAM);
+ }
+ // Tiny sun disk, low and softened by its real intervening cloud bank.
+ s.ellipse(54,91,8,8,ORANGE);s.ellipse(54,91,6,6,LAMP);s.ellipse(53,90,4,4,WHITE);
+ for(let y=83;y<99;y++){let n=noise(2,y*.31,8);if(n>.66)s.line(44,y,65,y,PEACH);}
+});
+const hills=layer(W,H,s=>{
+ // Distant rugged coast: non-periodic ridge profile and open channel.
+ for(let x=0;x<W;x++){
+  let a=Math.pow(Math.max(0,(x-106)/214),.68),y=Math.round(109-31*a-15*fbm(x/37,1,517)-4*noise(x/9,4,119));
+  s.rect(x,y,1,119-y,TEAL);for(let j=y;j<119;j++)if(fbm(x/15,j/11,414)>.62)s.dot(x,j,SLATE);
+ }
+ for(let x=0;x<W;x++){
+  let a=Math.pow(Math.max(0,(x-154)/166),.75),y=Math.round(115-37*a-11*fbm(x/25,3,71)-3*noise(x/6,6,8));
+  if(x>130){s.rect(x,y,1,119-y,BLUE);for(let j=y;j<119;j++)if(fbm(x/12,j/8,454)>.60)s.dot(x,j,SLATE);}
+ }
+ // Scattered silhouettes of distant cliff needles and pines, not identical triangles.
+ for(let x=185;x<W;x++){let y=119;while(y>60&&s.at(x,y-1)!==TRANSPARENT)y--;let h=hash(x,1,7)>.58?1+Math.floor(hash(x,3,921)*4):0;if(h)s.rect(x,y-h,1,h,BLUE);}
+});
+const landMask=layer(W,H,s=>s.polygon([[196,111],[201,102],[211,97],[216,91],[226,89],[232,81],[240,77],[245,65],[251,63],[259,64],[264,58],[276,64],[284,61],[293,72],[302,72],[312,78],[320,76],[320,200],[297,200],[291,189],[282,189],[276,181],[258,183],[250,173],[242,177],[229,169],[231,157],[215,155],[212,142],[199,142],[201,131],[190,131],[187,122]],0));
+const rockFace=layer(W,H,s=>{
+ for(let y=58;y<H;y++)for(let x=185;x<W;x++)if(landMask.at(x,y)!==TRANSPARENT){
+  let warp=fbm(x/31,y/24,37)-.5;
+  let n=fbm((x+y*.38)/13+warp*2,(y-x*.28)/7,12);
+  let l=fbm(x/27,y/20,91);
+  let cliffR=[INK,CLIFF,ROCK,FACE,GRAY,STONE];
+  let shade=.18+.39*n+.24*l+.16*(1-(x-185)/135);
+  s.dot(x,y,choose(cliffR,shade,x,y));
+ }
+ // Geologic ledges, with brighter narrow edges and broken shape massing.
+ const faces=[
+  [[[201,103],[226,92],[244,95],[229,107],[206,112]],FACE,GRAY],
+  [[[218,113],[249,99],[267,102],[256,115],[233,123],[213,125]],ROCK,FACE],
+  [[[244,84],[260,76],[284,79],[270,87],[256,92]],FACE,GRAY],
+  [[[262,104],[284,94],[302,98],[291,110],[268,124],[255,125]],ROCK,FACE],
+  [[[203,132],[226,126],[239,128],[231,143],[217,148]],FACE,GRAY],
+  [[[239,142],[268,131],[288,134],[279,145],[258,153],[236,155]],ROCK,FACE],
+  [[[277,158],[312,141],[320,146],[320,161],[298,174],[279,179]],ROCK,FACE],
+  [[[246,165],[269,157],[283,161],[277,177],[257,180]],FACE,GRAY],
+  [[[275,89],[308,78],[320,85],[320,104],[300,105]],ROCK,FACE]
+ ];
+ for(let [pts,base,hi] of faces){
+  let m=layer(W,H,q=>q.polygon(pts,0));for(let y=58;y<H;y++)for(let x=185;x<W;x++)if(m.at(x,y)!==TRANSPARENT&&landMask.at(x,y)!==TRANSPARENT){
+   let n=fbm((x+y*.5)/8,y/3.5,seedFor(pts));if(n>.42)s.dot(x,y,n>.67?hi:base);
+  }
+  for(let i=1;i<Math.min(3,pts.length);i++){let [x0,y0]=pts[i-1],[x1,y1]=pts[i];for(let k=0;k<=Math.max(Math.abs(x1-x0),Math.abs(y1-y0));k++){let v=k/Math.max(1,Math.max(Math.abs(x1-x0),Math.abs(y1-y0)));let x=Math.round(mix(x0,x1,v)),y=Math.round(mix(y0,y1,v));if(landMask.at(x,y)!==TRANSPARENT&&hash(x>>1,y,5)>.22)s.dot(x,y,STONE);}}
+ }
+ function seedFor(p){return p[0][0]+p[0][1];}
+ // Narrow crevice outlines and weathered striations bring distinct rock masses into relief.
+ const grooves=[[[202,108],[216,107],[223,101]],[[225,120],[236,118],[245,113]],[[244,95],[257,90],[266,87]],[[231,140],[241,137],[250,132]],[[275,130],[287,122],[298,118]],[[263,157],[275,152],[289,143]],[[282,174],[292,169],[306,160]]];
+ for(let g of grooves){let m=layer(W,H,a=>a.path(g,CLIFF,1));s.stamp(m,0,0,landMask);let k=layer(W,H,a=>a.path(g.map(([x,y])=>[x-1,y-1]),GRAY,1));s.stamp(k,0,0,landMask);}
+ // Moss on select exposed terraces, never a uniform decorative outline.
+ for(let y=62;y<160;y++)for(let x=187;x<W;x++)if(landMask.at(x,y)!==TRANSPARENT&&fbm(x/16,y/4,801)>.70&&hash(x>>1,y>>1,7)>.22)s.dot(x,y,(hash(x,y,8)>.78?HAZE:TEAL));
+});
+const tower=layer(W,H,s=>{
+ // Off-centre weather beacon: tapered cylindrical stone, asymmetric shading and real gallery.
+ s.polygon([[251,97],[275,97],[278,102],[248,102]],CLIFF);s.line(250,97,275,97,STONE);
+ const shape=layer(W,H,q=>q.polygon([[254,47],[271,47],[275,97],[250,97]],0));
+ for(let y=47;y<98;y++)for(let x=248;x<277;x++)if(shape.at(x,y)!==TRANSPARENT){
+  let c=x<253?STONE:x<257?CREAM:x<262?SAND:x<268?STONE:x<271?GRAY:FACE;
+  if(y%4===1&&hash(x>>2,y,9)>.38)c=x<262?STONE:FACE;
+  if(fbm(x/3,y/4,72)>.74)c=x<262?GLINT:GRAY;s.dot(x,y,c);
+ }
+ // Stone stripe and small recessed observation windows.
+ for(let y=67;y<=75;y++)for(let x=249;x<277;x++)if(shape.at(x,y)!==TRANSPARENT)s.dot(x,y,x<257?RUST:x<265?PLUM:ROCK);
+ s.rect(257,79,4,7,CLIFF);s.rect(258,80,2,5,DEEP);s.line(257,86,260,86,STONE);
+ s.rect(260,91,5,7,CLIFF);s.rect(261,92,3,4,ROCK);s.dot(263,95,GLINT);
+ s.polygon([[246,45],[279,45],[275,49],[250,49]],ROCK);s.line(246,45,279,45,GLINT);s.line(249,48,275,48,INK);
+ for(let x=247;x<=278;x+=4)s.line(x,38,x,45,CLIFF);s.line(246,38,279,38,ROCK);s.line(246,40,279,40,STONE);
+ // Lantern room, glazing and roof. Shape readable at 100% logical scale.
+ s.rect(251,31,23,13,INK);s.rect(252,32,21,11,ORANGE);s.rect(254,33,17,8,LAMP);s.rect(258,34,8,6,WHITE);s.rect(252,32,1,11,ROCK);for(let x of [257,267,272])s.line(x,32,x,43,ROCK);
+ s.line(252,43,273,43,GLINT);s.polygon([[247,31],[253,25],[262,19],[273,25],[278,31]],ROCK);s.polygon([[250,30],[261,21],[262,28],[272,30]],GRAY);s.line(247,31,278,31,CLIFF,2);s.rect(261,16,2,4,STONE);s.dot(262,15,GLINT);
+ // Walkway with thin rail attached to terrain.
+ s.path([[241,99],[241,93],[249,93]],CLIFF);
+ // The shelter's old stone approach and individual worn treads, perspective downhill.
+ s.polygon([[250,100],[273,100],[267,104],[244,110],[231,115],[228,114],[243,106]],STONE);
+ for(let j=0;j<6;j++){let x=249-j*3,y=101+j*2;s.line(x,y,x+11-j,y,GRAY);s.dot(x,y,GLINT);}
+s.line(240,96,248,96,ROCK);s.path([[277,95],[284,92],[288,92]],CLIFF);s.line(281,93,281,101,CLIFF);
+});
+const waterbase=layer(W,H,s=>{
+ for(let y=111;y<H;y++)for(let x=0;x<W;x++){
+  let d=(y-111)/89,glow=Math.exp(-(((x-55)/(7+d*42))**2));
+  let n=fbm(x/(12+d*22),y/(.8+d*1.3),194);
+  let ramp=[INK,SEA,WATER,RIPPLE,FOAM,CREAM,PEACH];
+  let v=.12+.33*n+glow*.12-.045*d;
+  s.dot(x,y,choose(ramp,v,x,y));
+ }
+ // Fine banding: nearest highlights grow larger, varied horizontal clusters.
+ for(let y=112;y<H;y++){let rand=rng(191+y*21),x=0;while(x<W){let d=(y-111)/89,l=2+Math.floor(rand()*(2+d*13)),gap=2+Math.floor(rand()*22);
+ let glow=Math.exp(-(((x-55)/(10+d*32))**2)),q=rand();
+ if(q>.26){let c=glow>.7&&q>.8?FOAM:q>.8?RIPPLE:q>.55?WATER:SEA;for(let k=0;k<l;k++)if(landMask.at(x+k,y)===TRANSPARENT)s.dot(x+k,y,c);}x+=l+gap;
+ }}
+});
+const foreground=layer(W,H,s=>{
+ // Foreground rocks framing the open sea at lower left. Pixel-clustered surface.
+ let m=layer(W,H,q=>q.polygon([[0,177],[12,174],[21,180],[28,179],[34,185],[49,184],[60,191],[79,192],[92,200],[0,200]],0));
+ for(let y=171;y<H;y++)for(let x=0;x<95;x++)if(m.at(x,y)!==TRANSPARENT){
+  let n=fbm(x/9,y/5,707);s.dot(x,y,choose([INK,CLIFF,ROCK,FACE],n*.92,x,y));
+ }
+ for(let y=175;y<H;y++)for(let x=0;x<90;x++)if(s.at(x,y)!==TRANSPARENT&&m.at(x,y-1)===TRANSPARENT&&hash(x>>1,y,10)>.35)s.dot(x,y,GRAY);
+ let r=rng(51);for(let i=0;i<15;i++){let x=Math.floor(r()*32),y=182+Math.floor(r()*17),h=7+Math.floor(r()*15),a=x+Math.floor(r()*11)-6;s.path([[x,y],[x+(a-x)*.4,y-h*.4],[a,y-h]],INK);s.dot(a,y-h-1,ROCK);}
+});
+const staticLayers={sky,hills,waterbase,rockFace,tower,foreground,landMask};
+const landDist=new Uint8Array(W*H);for(let y=110;y<H;y++)for(let x=0;x<W;x++){if(landMask.at(x,y)!==TRANSPARENT)continue;let dist=12;for(let dy=-10;dy<=10;dy++)for(let dx=-10;dx<=10;dx++){if(Math.abs(dx)+Math.abs(dy)>=dist)continue;if(landMask.at(x+dx,y+dy)!==TRANSPARENT)dist=Math.abs(dx)+Math.abs(dy);}landDist[y*W+x]=dist;}
+function render(time,{intensity=1,rain=false}={}){
+ let p=phase(time,PERIOD)*TAU,base=composite(W,H,[sky,hills,waterbase]);
+ for(let y=112;y<H;y++){let d=(y-111)/89;for(let x=0;x<W;x++){
+  if(landMask.at(x,y)!==TRANSPARENT)continue;let seed=fbm(x/(18+d*17),y/(1.2+d*1.4),45);let crest=Math.sin(y*(.71-d*.21)+Math.sin(x/(22+d*25))*1.7-p*3)*Math.min(1.15,intensity);let dist=landDist[y*W+x];let glow=Math.exp(-(((x-55)/(12+d*36))**2));
+  if(crest>.93&&seed>.49&&noise(x/(6+d*10),y*1.1,62)>.45){
+   let c=glow>.65&&seed>.59?CREAM:glow>.35?FOAM:RIPPLE;base.dot(x,y,c);
+   if(crest>.985&&seed>.61&&glow>.83)base.dot(x,y,GLINT);
+  }
+  // Foam clusters form at rock edges, break and retreat as crests approach.
+  if(dist>0&&dist<10){let q=Math.sin(p*2-y*.39+x*.24+dist*.8)*Math.min(1.15,intensity);let n=fbm(x/7,y/3,109);
+   if(q>.10+dist*.065&&n>.36){let c=dist<3&&q>.7?SURF:dist<5?FOAM:RIPPLE;if(n>.68&&dist<4)c=CREAM;base.dot(x,y,c);}
+  }
+ }}
+ // Further open sea whitecaps are elongated, integral pixel strokes.
+ const r=rng(931);for(let i=0;i<81;i++){let y=115+Math.floor(r()*82),x=Math.floor(r()*W),off=r(),l=1+Math.floor(r()*(1+(y-115)*.08));let a=mod(phase(time,PERIOD)*2+off,1);if(a>.7||landMask.at(x,y)!==TRANSPARENT)continue;let c=a<.16?FOAM:a<.38?RIPPLE:WATER;
+  for(let k=0;k<l;k++){let xx=x+k+Math.floor(a*3);if(landMask.at(xx,y)===TRANSPARENT)base.dot(xx,y,c);}
+ }
+ base.stamp(rockFace);base.stamp(tower);
+ // Two far seabird silhouettes flicker through the sky in a controlled arc;
+ // their integer silhouettes remain stable, with occasional flap poses.
+ for(let i=0;i<3;i++){let f=phase(time+i*.54,PERIOD),bx=Math.round(81+47*Math.cos(f*TAU+i*.62)),by=Math.round(44+Math.sin(f*TAU+i)*3+i*5);let flap=Math.sin(f*TAU*14)>.28;let c=DEEP;base.path([[bx-2,by+(flap?1:-1)],[bx,by],[bx+2,by+(flap?1:-1)]],c);}
+
+ // Light changes stay within physical lantern panes. No whole-frame opacity pulse.
+ let strength=Math.sin(p*2)+Math.sin(p*4+1)*.24;
+ if(strength>.05){base.rect(259,35,7,3,WHITE);base.dot(253,36,LAMP);base.dot(271,36,GLINT);}else if(strength<-.55){base.rect(259,35,7,3,LAMP);base.dot(262,35,WHITE);}
+ base.stamp(foreground);
+ if(rain){const gen=rng(121);for(let i=0;i<70;i++){let x=mod(Math.floor(gen()*W+phase(time,PERIOD)*W),W),y=mod(Math.floor(gen()*H+phase(time,PERIOD)*H*3),H);base.line(x,y,x+1,y+2,i%6===0?HAZE:SLATE);}}
+ return base;
+}
+
+return {W,H,PERIOD,colors,render};})(),(()=>{const {Raster,layer,palette,composite,ordered,hash,rng,reflection,phase,mod,TAU,clamp,TRANSPARENT,contactState,rainContact}=core;
+
+const W=320,H=200,PERIOD=8;
+const colors=palette(['#0b1020','#111a2a','#192a40','#263b54','#365773','#547790','#7e9baa','#aebdc2','#ddd5b5','#211a20','#38282a','#584034','#795438','#9f713f','#ce9851','#e8b86a','#f6d58d','#fff2bd','#3d3546','#604957','#9c6263','#d29683','#10131d','#384045','#6b6152','#ab9272']);
+const [NIGHT,INK,NAVY,BLUE,SLATE,STEEL,MIST,SNOW,PALE,BLACK,WOOD,DARK,BRONZE,COPPER,GOLD,AMBER,LIGHT,WHITE,VIOLET,MAUVE,ROSE,PINK,VOID,IRON,ASH,SAND]=Array.from({length:26},(_,i)=>i);
+function mix(a,b,t){return a+(b-a)*t}function ease(t){return t*t*(3-2*t)}
+function noise(x,y,seed=1){let X=Math.floor(x),Y=Math.floor(y),u=ease(x-X),v=ease(y-Y);return mix(mix(hash(X,Y,seed),hash(X+1,Y,seed),u),mix(hash(X,Y+1,seed),hash(X+1,Y+1,seed),u),v);}
+function tone(ramp,v,x,y){let q=clamp(v,0,.99999)*(ramp.length-1),i=Math.floor(q),f=q-i;return ramp[Math.min(ramp.length-1,i+(f>.63||(f>.37&&ordered(x,y,(f-.37)/.26))?1:0))];}
+const outside=layer(W,H,s=>{
+ for(let y=0;y<142;y++)for(let x=0;x<W;x++){
+  let v=.06+.51*y/142+.10*Math.sin(x/110);s.dot(x,y,tone([NIGHT,INK,NAVY,BLUE,SLATE,STEEL],v,x,y));
+ }
+ // Long mountain/roof silhouettes against violet dawn. Irregular profile, muted depth.
+ for(let x=0;x<W;x++){let y=68+Math.floor(noise(x/44,1,8)*30+noise(x/12,1,6)*7);s.rect(x,y,1,142-y,NAVY);}
+ for(let x=0;x<W;x++){let y=97+Math.floor(noise(x/23,1,92)*16+noise(x/7,1,35)*7);s.rect(x,y,1,142-y,INK);}
+ // Town beyond the glass: irregular overlapping roof shapes, a few warm windows,
+ // visible only in the left pane. The window trim occludes the skyline later.
+ let r=rng(661);let x=-4;while(x<320){const w=10+Math.floor(r()*15),y=104+Math.floor(r()*15),c=r()>.5?INK:NAVY;
+ s.rect(x,y,w,142-y,c);s.polygon([[x-2,y],[x+(w>>1),y-6-Math.floor(r()*5)],[x+w+2,y]],NIGHT);
+ s.path([[x-2,y],[x+(w>>1),y-6],[x+w+1,y]],SLATE);
+ for(let a=x+3;a<x+w-2;a+=6)for(let b=y+4;b<139;b+=6){if(r()>.56){s.rect(a,b,2,3,r()>.82?AMBER:SLATE);if(r()>.8)s.dot(a,b+1,GOLD);}}
+ x+=w+1;}
+ // Bare branches behind glass, natural bending lengths and forks.
+ function branch(x,y,len,angle,depth){let xx=x+Math.cos(angle)*len,yy=y+Math.sin(angle)*len;s.line(x,y,xx,yy,INK,depth>=3?2:1);if(depth>0){branch(xx,yy,len*.7,angle-.36,depth-1);branch(xx,yy,len*.64,angle+.58,depth-1);}}
+ branch(26,142,43,-1.65,4);branch(50,146,29,-1.40,3);
+});
+const outsideMask=layer(W,H,s=>{s.rect(8,5,111,135,0);s.rect(126,5,104,135,0);s.rect(237,5,76,135,0);});
+const room=layer(W,H,s=>{
+ // A dark interior: structural mullions, shelf and warm glazed reflections.
+ s.rect(0,0,W,5,VOID);s.rect(0,0,8,145,VOID);s.rect(313,0,7,145,VOID);s.rect(119,0,7,145,VOID);s.rect(230,0,7,145,VOID);
+ for(let x of [8,118,126,229,237,312])s.line(x,5,x,140,BLUE);
+ s.rect(0,140,W,4,VOID);s.line(0,140,319,140,STEEL);
+ s.rect(0,144,W,56,WOOD);
+ for(let y=144;y<H;y++)for(let x=0;x<W;x++){
+  let v=.07+.71*Math.exp(-(((x-205)/86)**2)-(((y-151)/31)**2));
+  // light falls across the wood grain in elongated controlled horizontal clusters
+  v+=.08*noise(x/55,y/1.5,8);s.dot(x,y,tone([BLACK,WOOD,DARK,BRONZE,COPPER,GOLD],clamp(v,0,.92),x,y));
+ }
+ for(let y of [146,155,168,187]){s.line(0,y,319,y,BLACK);for(let x=0;x<W;x++){if(Math.abs(x-205)<60&&hash(x>>2,y,47)>.50)s.dot(x,y+1,DARK);}}
+ for(let i=0;i<125;i++){let x=Math.floor(hash(i,11,99)*W),y=147+Math.floor(hash(i,12,99)*50),l=2+Math.floor(hash(i,13,99)*10);let c=roomTone(x,y);if(hash(x>>2,y,1)>.6)s.line(x,y,x+l,y,c);}
+ function roomTone(x,y){return Math.abs(x-205)<40&&y<175?BRONZE:BLACK;}
+ // Dark bevel on the sill.
+ s.rect(0,144,W,2,BRONZE);s.line(0,145,319,145,DARK);
+ // A folded paper and small ticket tucked at left for visual balance.
+ s.polygon([[23,157],[67,151],[83,169],[38,177]],BLACK);s.polygon([[21,154],[65,149],[79,167],[34,174]],ASH);s.polygon([[23,153],[65,149],[77,164],[35,169]],SAND);s.path([[23,153],[35,169],[77,164]],BRONZE);s.path([[30,156],[66,152]],ASH);s.path([[32,159],[61,155]],ASH);s.path([[35,163],[55,160]],ASH);
+});
+const glassMask=layer(W,H,s=>s.polygon([[183,67],[224,67],[232,120],[225,133],[183,133],[176,120]],0));
+const ORANGE=COPPER;
+const lantern=layer(W,H,s=>{
+ // Antique storm lantern in three-quarter view. Large contour, stepped curved
+ // glass, turned metal foot and gallery rails.
+ // grounded contact shadow, cool far rim and warm near rim
+ s.ellipse(205,153,41,7,BLACK);s.ellipse(217,150,32,5,DARK);
+ s.ellipse(205,149,34,6,VOID);s.ellipse(205,147,34,7,BRONZE);s.ellipse(205,144,30,5,COPPER);
+ s.rect(175,139,60,5,BRONZE);s.ellipse(205,140,31,6,GOLD);s.ellipse(205,138,29,5,DARK);
+ s.ellipse(205,138,26,4,BLACK);s.path([[176,142],[183,145],[198,147],[222,145],[234,142]],GOLD);
+ s.path([[179,148],[192,151],[218,151],[230,148]],COPPER);s.path([[177,144],[182,146],[191,148],[202,149]],AMBER);s.path([[212,144],[224,143],[233,141]],SAND);s.dot(185,142,LIGHT);s.dot(192,143,GOLD);for(let x=180;x<230;x+=4)s.dot(x,145,COPPER);
+ // warm dimensional glass behind its brass frame; color contours nonuniform
+ for(let y=66;y<=134;y++)for(let x=175;x<=233;x++)if(glassMask.at(x,y)!==TRANSPARENT){
+  let d=Math.sqrt(((x-205)/27)**2+((y-113)/38)**2);
+  let v=clamp(1-d*.72+.12*noise(x/6,y/9,14),0,1);
+  s.dot(x,y,tone([BLACK,DARK,BRONZE,COPPER,GOLD,AMBER,LIGHT],v,x,y));
+ }
+ // rear rim and side reflections over warm glass.
+ s.path([[183,68],[179,78],[177,96],[176,114],[178,125],[183,133]],DARK,2);
+ s.path([[225,68],[230,86],[232,103],[232,120],[226,133]],BLACK,2);
+ s.path([[185,70],[183,82],[182,98],[182,116],[187,128]],AMBER);
+ s.path([[188,76],[186,92],[185,113],[188,121]],LIGHT);
+ s.path([[222,73],[226,89],[226,110],[223,126]],GOLD);
+ s.path([[219,76],[222,90],[223,106],[221,112]],SAND);
+ // Interrupted reflections on curved glass follow the same ribs, with quiet
+ // colored refraction along the thick edge rather than diffuse glow.
+ s.path([[189,77],[187,83],[187,89]],WHITE);s.path([[187,99],[188,111],[191,119]],GOLD);
+ s.path([[220,80],[222,86],[223,94]],LIGHT);s.path([[224,112],[222,119],[218,126]],COPPER);
+ s.path([[190,126],[198,129],[214,128],[219,125]],SAND);
+ s.dot(185,92,LIGHT);s.dot(222,98,WHITE);s.dot(221,100,LIGHT);
+ // Wick and layered flame with internal highlight; animated core replaces only this region.
+ s.ellipse(205,126,12,4,BRONZE);s.rect(202,119,6,6,BLACK);s.ellipse(205,120,6,2,COPPER);
+ s.polygon([[205,92],[200,105],[199,115],[203,119],[208,119],[212,113],[211,105]],ORANGE); // placeholder replaced with indexed role below
+ // side frame struts with warm lines, asymmetric reflected brightness
+ s.line(181,70,176,135,BLACK,3);s.line(182,70,177,133,GOLD);s.line(227,70,234,135,BLACK,3);s.line(226,71,231,133,COPPER);
+ s.path([[188,68],[188,132],[192,136]],DARK,2);s.path([[221,69],[220,132],[218,136]],BRONZE,2);
+ // upper fuel cap, stepped chimney and perforated warm rim.
+ s.ellipse(205,66,30,6,BRONZE);s.ellipse(205,63,30,5,GOLD);s.ellipse(205,60,25,5,DARK);
+ s.rect(182,54,46,8,BRONZE);s.ellipse(205,54,23,6,COPPER);s.ellipse(205,52,21,5,DARK);
+ for(let x=186;x<226;x+=5){s.rect(x,55,2,3,BLACK);s.dot(x,54,GOLD);}
+ s.ellipse(205,49,13,4,GOLD);s.rect(193,40,25,9,BRONZE);s.ellipse(205,40,13,4,COPPER);s.ellipse(205,38,10,3,DARK);s.line(195,39,214,39,GOLD);
+ s.ellipse(205,35,5,3,BRONZE);s.dot(205,33,GOLD);
+ // Handle arch, two contours, supported joints and highlights.
+ let points=[];for(let i=0;i<=24;i++){let a=Math.PI-i*Math.PI/24;points.push([205+31*Math.cos(a),54-34*Math.sin(a)]);}s.path(points,BLACK,4);s.path(points.map(([x,y])=>[x,y-1]),COPPER);s.path([[177,42],[179,32],[183,26],[190,22],[201,19],[210,20],[218,24]],GOLD);
+ s.ellipse(174,55,4,4,BLACK);s.ellipse(174,55,2,2,GOLD);s.ellipse(236,55,4,4,BLACK);s.ellipse(236,55,2,2,COPPER);
+});
+// Reusable localized flame and panes. ORANGE is intentionally the palette's copper role.
+const staticLayers={outside,room,lantern,outsideMask,glassMask};
+function render(time,{intensity=1,rain=false}={}){
+ let p=phase(time,PERIOD)*TAU,base=outside.clone();
+ // Slow wind-driven airborne snow outside. Stable positions and edge wrapping.
+ let r=rng(1548);for(let i=0;i<120;i++){let xi=r()*W,yi=r()*142,k=1+Math.floor(r()*2),a=phase(time,PERIOD);let y=Math.floor(mod(yi+a*142*k,140)),x=Math.floor(mod(xi+y*.23+Math.sin(p+i)*2,W));
+ if(outsideMask.at(x,y)!==TRANSPARENT){let c=i%8===0?SNOW:i%3===0?MIST:STEEL;base.dot(x,y,c);if(i%17===0&&outsideMask.at(x+1,y)!==TRANSPARENT)base.dot(x+1,y,c);}}
+ // Actual faint reflection of the lantern silhouette in the glass, anchored
+ // to the pane and reflected values, not an arbitrary oval noise mask.
+ for(let y=31;y<140;y++)for(let x=242;x<309;x++){
+   if(outsideMask.at(x,y)===TRANSPARENT)continue;
+   let sx=Math.round(205-(x-272)/.72),sy=Math.round(93+(y-90)/.86),v=lantern.at(sx,sy);
+   if(v===TRANSPARENT||sy>141||sy<18)continue;
+   if(v===GOLD||v===AMBER||v===LIGHT||v===WHITE||v===COPPER){
+      if(ordered(x,y,.19+(v>=LIGHT&&v<=WHITE?.18:0)))base.dot(x,y,v===WHITE?MAUVE:VIOLET);
+   }else if((v===BRONZE||v===DARK)&&ordered(x,y,.13))base.dot(x,y,NAVY);
+ }
+ base.stamp(room);base.stamp(lantern);
+ // Flame motion: shape drawn from anatomy and a short temporal cycle, not random frames.
+ const sway=Math.round(Math.sin(p*3)*Math.min(1.5,intensity));const h=20+Math.round(Math.sin(p*5)*2*intensity);
+ base.polygon([[205+sway,114-h],[201+sway,103],[198,111],[200,116],[204,118],[209,117],[212,112],[209+sway,103]],AMBER);
+ base.polygon([[205+sway,101],[202,108],[202,114],[205,116],[208,113],[207,106]],LIGHT);
+ base.polygon([[204,106],[203,112],[205,115],[207,111]],WHITE);base.dot(205,109,WHITE);base.dot(205,119,VOID);
+ // tiny changes of physical reflection and rim only
+ if(Math.sin(p*3)>.05){base.line(188,86,188,92,LIGHT);base.dot(229,110,GOLD);base.line(193,145,205,146,GOLD);}
+ return base;
+}
+
+return {W,H,PERIOD,colors,render};})()];
+const descriptions=['Warmly lit waterside shelter with rippling reflections and rain','Lighthouse at a rocky coast with layered clouds and breaking waves','Brass storm lantern with a flickering flame on a snowy night'];
+const c=document.querySelector('#art'),ctx=c.getContext('2d'),button=document.querySelector('#pause'),rain=document.querySelector('#rain'),strength=document.querySelector('#strength'),reduced=matchMedia('(prefers-reduced-motion: reduce)');ctx.imageSmoothingEnabled=false;
+let chosen=0,paused=reduced.matches,clock=0,last=performance.now(),lastFrame=-1,active=!document.hidden;
+const resize=()=>{const avail=document.querySelector('#surface').clientWidth;const scale=Math.max(1,Math.floor(avail/c.width));c.style.width=Math.min(avail,c.width*scale)+'px';};new ResizeObserver(resize).observe(document.querySelector('#surface'));
+const display=(force=false)=>{let f=Math.floor(clock*12);if(f===lastFrame&&!force)return;lastFrame=f;let scene=scenes[chosen];ctx.putImageData(new ImageData(scene.render(f/12,{rain:rain.checked,intensity:+strength.value}).rgba(scene.colors),c.width,c.height),0,0);};
+const sync=()=>{button.textContent=paused?'Play':'Pause';button.setAttribute('aria-pressed',String(paused));for(let b of document.querySelectorAll('[data-scene]'))b.setAttribute('aria-pressed',String(+b.dataset.scene===chosen));let s=scenes[chosen];rain.parentElement.hidden=chosen===2;document.querySelector('#meta').textContent=s.W+' × '+s.H+' · '+s.colors.length+' colors · '+s.PERIOD+'s loop';c.setAttribute('aria-label',descriptions[chosen]);};
+document.querySelectorAll('[data-scene]').forEach(b=>b.addEventListener('click',()=>{chosen=+b.dataset.scene;clock=0;rain.checked=chosen===0;lastFrame=-1;sync();display(true);}));
+button.addEventListener('click',()=>{paused=!paused;sync();display(true);});rain.addEventListener('change',()=>display(true));strength.addEventListener('input',()=>display(true));document.addEventListener('visibilitychange',()=>{active=!document.hidden;last=performance.now()});reduced.addEventListener('change',e=>{paused=e.matches;sync()});
+function loop(now){if(!paused&&active)clock=(clock+Math.min(.1,(now-last)/1000))%scenes[chosen].PERIOD;last=now;display();requestAnimationFrame(loop)}sync();resize();display(true);requestAnimationFrame(loop);
+</script></body></html>

@@ -1,0 +1,15 @@
+.taste-choice,.taste-options{box-sizing:border-box;font:var(--choice-font,1rem/1.4 system-ui);color:var(--choice-text,CanvasText);overflow-wrap:anywhere}
+.taste-choice{display:grid;gap:.4rem}
+.taste-choice button,.taste-options{font:inherit;color:inherit;background:var(--choice-bg,Canvas);border:1px solid var(--choice-line,#858a90);border-radius:.55rem}
+.taste-choice button,.taste-options [role=option]{display:flex;align-items:center;justify-content:space-between;text-align:start;gap:.75rem;min-height:2.625rem;padding:.5rem .75rem;cursor:pointer}
+.taste-choice button:focus-visible{outline:2px solid var(--choice-focus,Highlight);outline-offset:3px}
+.taste-choice button:disabled,.taste-options [data-disabled]{color:GrayText;cursor:default}
+.taste-choice [role=alert]{color:var(--choice-error,#bc242a)}
+.taste-options{color:var(--choice-text,CanvasText);z-index:var(--choice-layer,50);box-sizing:border-box;width:var(--radix-select-trigger-width);max-width:var(--radix-select-content-available-width);max-height:var(--radix-select-content-available-height);padding:.25rem;box-shadow:0 6px 20px #0001}
+.taste-options [role=option]{border-radius:.35rem}
+.taste-options [data-highlighted]{outline:none;color:var(--choice-active-text,CanvasText);background:var(--choice-active,color-mix(in srgb,CanvasText 10%,Canvas))}
+@media(prefers-reduced-motion:no-preference){
+ .taste-options[data-state=open]{animation:choice-in .14s ease-out}
+ .taste-options[data-state=closed]{animation:choice-in .1s ease-in reverse}
+ @keyframes choice-in{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+}

@@ -1,0 +1,14 @@
+interface:
+  display_name: Taste
+  short_description: Design and critique distinctive websites and app interfaces
+  default_prompt: Use $taste to design a distinctive, usable interface suited to my
+    product and audience.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

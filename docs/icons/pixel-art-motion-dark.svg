@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="332" height="54" viewBox="0 0 332 54" role="img" aria-label="Pixel Art Motion"><title>Pixel Art Motion</title><g transform="translate(1 2)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="8" width="56" height="39" rx="2" fill="#4c5149" stroke="#e0e5d4"/>
+  <rect x="5" y="4" width="56" height="39" rx="2" fill="#282f2d" stroke="#e0e5d4"/>
+  <g shape-rendering="crispEdges" stroke="none">
+    <path d="M9 8h48v31H9z" fill="#4c5149"/>
+    <path d="M9 8h48v18H9z" fill="#282f2d"/>
+    <path d="M39 9h8v3h3v8h-3v3h-8v-3h-3v-8h3z" fill="#e4b47b"/>
+    <path d="M9 31h4v-4h4v-4h4v-4h4v4h4v4h4v4h4v-4h4v-4h4v4h4v4h4v4h4v4H9z" fill="#a4b5a5"/>
+    <path d="M9 35h8v-4h8v4h8v4H9zm30 0h6v-4h5v4h7v4H39z" fill="#e0e5d4"/>
+    <path d="M13 11h2v2h-2zm17 3h2v2h-2zm23-3h2v2h-2zm-19 22h2v2h-2z" fill="#e4b47b"/>
+  </g><path d="M16 48h12m-9 3h24m23-30h5m-2 6h3" stroke="#a4b5a5" fill="none"/></g><text x="81" y="27" dominant-baseline="central" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif" font-size="24" font-weight="600" fill="#f0f6fc">Pixel Art Motion</text></svg>

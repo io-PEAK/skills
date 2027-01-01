@@ -1,0 +1,21 @@
+# Creative exploration (both paths)
+
+Taste is a design process, not an aesthetic or a list of prohibitions. Apply this to substantial new designs and redesigns; for narrow changes, explore the affected decision without destabilizing the existing design system.
+
+## Make alternatives concrete before committing
+
+Use the research evidence from research.md. Establish the primary job, content, audience, constraints and the particular reason this design should exist. For a substantial design, compare at least two competing directions with materially different structure and behavior; use three when uncertainty is high. Include a directly content- or workflow-led option. For a narrow revision, consider only alternatives relevant to the change. For each, note the organizing principle, representative layout, palette and typography roles, defining real assets, key interaction, motion grammar and tradeoffs. Palette swaps and different card radii are not alternatives. Keep exploration internal unless asked.
+
+Block out the defining view at real desktop and narrow sizes. For Web include the opening and a middle section with the actual content; for Product include a realistic busy view and a representative edit, review or selection state. Use lightweight sketches or small rendered trials as appropriate rather than building multiple complete apps. Compare at least two plausible treatments of the hardest visual or interaction before polishing; inspect the actual trial when tools allow. Do not claim a trial was rendered if it was only reasoned about. Pick the idea that best serves the user and expresses the subject. A familiar structure is acceptable when it wins on merit.
+
+## Develop a recognizable visual language
+
+- Build color from evidence and roles: background, working surface, grouped or elevated surface, interactive affordance, focus, semantic status and content. Compare alternatives in the actual content. Beige/cream, earthy greens, dark charcoal and a single bright accent are not a neutral answer to every brief. Equally do not deliberately avoid them when they fit.
+- Design the grammar of boundaries. Explore alignment, spacing, tonal separation, grid lines, full outlines or direct grouping before reaching for decorated cards. Every boundary should group, distinguish or communicate a real state. A colored left stripe is not a default identity for cards, events or navigation. If a functional edge marker genuinely helps dense scanning, keep it consistent with the data, distinguish it from selection and don't echo it with redundant visual markers.
+- Choose typography for the job, art-direct imagery for the collection, make small controls proportionate, and tune composition at actual resolution. The main design decisions must remain recognizable beyond logotype, accent, font novelty or a decorative hero.
+- Web: derive its visual rhythm from the subject and visitor journey. A photograph and oversized serif can fit, but do not repeat the premium-editorial split-section recipe across unrelated brands. Explore narrative structure, evidence, framing, scale and subject-specific motion. Avoid padding and extra slogans to manufacture sophistication.
+- Product: derive identity from the primary objects, information organization, reading density and distinctive workflow. Consider the work surface itself rather than a default dashboard. Compare cards, tables, grouped rows, workspaces, timelines and other structures where relevant. Choose by scan and action cost, context preservation and meaningful data comparison. Do not add unfamiliar UI at the expense of efficiency or accessibility.
+
+## Revise by evidence
+
+Cover the title and brand, then temporarily suppress the accent/effects. Compare multiple views at thumbnail and full resolution. Ask what remains specific, what feels like a previous unrelated build, what repeated device lacks a purpose, and whether the primary task still works. If a region is generic, change its composition, content, visual language or behavior; don't compensate with new decoration. Inspect the changed result against the earlier trial. Keep the strongest version, even if quieter. Treat examples in these references as possibilities, never a prescribed component inventory. No fixed palette, artistic motif or mandatory signature animation.
