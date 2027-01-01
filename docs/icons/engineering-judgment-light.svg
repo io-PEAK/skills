@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="332" height="54" viewBox="0 0 332 54" role="img" aria-label="Engineering Judgment"><title>Engineering Judgment</title>
+  <g transform="translate(1 2)" stroke="#29332f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M9 12 35 6 61 12V42L35 49 9 42Z" fill="#b6b3aa"/>
+    <path d="M12 9 35 3 58 9V39L35 45 12 39Z" fill="#f3f2eb"/>
+    <path d="M35 12V33M17 16H53M35 12 32 16H38Z" stroke="#29332f" stroke-width="1.4"/>
+    <path d="M20 16 14 29H26ZM50 16 44 29H56Z" fill="#b6b3aa" stroke="#5a6b67"/>
+    <path d="M14 29Q20 35 26 29M44 29Q50 35 56 29" stroke="#ad7442" stroke-width="1.6"/>
+    <path d="M29 39H41M32 36H38" stroke="#29332f" stroke-width="1.5"/>
+    <circle cx="35" cy="16" r="2.2" fill="#ad7442"/>
+    <path d="m3 10 4-3M3 15l4-2M62 10l4 3M62 15l4 2" stroke="#5a6b67" stroke-width=".8"/>
+  </g>
+  <text x="81" y="27" dominant-baseline="central" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif" font-size="23" font-weight="600" fill="#1f2328">Engineering Judgment</text>
+</svg>

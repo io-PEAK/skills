@@ -98,6 +98,21 @@ Original pixel-grid illustrations, dithered visual studies, sprite motion and at
 npx skills add io-PEAK/skills --skill pixel-art-motion
 ```
 
+<h2>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/icons/engineering-judgment-dark.svg">
+    <img src="docs/icons/engineering-judgment-light.svg" width="332" alt="Engineering Judgment">
+  </picture>
+</h2>
+
+Develop engineering judgment while building software with AI. Discover the real problem, compare technical approaches, understand trade-offs, verify outcomes and learn from actual engineering decisions.
+
+<a href="skills/engineering-judgment/SKILL.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/skill-dark.svg"><img src="docs/icons/skill-light.svg" width="128" alt="Read the skill"></picture></a>
+
+```sh
+npx skills add io-PEAK/skills --skill engineering-judgment
+```
+
 ---
 
 [MIT License](LICENSE)
