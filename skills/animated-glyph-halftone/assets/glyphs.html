@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ink Studies — Six animated textures</title>
+<style>
+*{box-sizing:border-box}body{background:#050505;color:#fafafa;margin:0;font:12px monospace}main{max-width:1600px;margin:auto;padding:0 4vw 40px}header,footer,.caption,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:32px 0}h1{font:500 clamp(32px,4vw,64px)/1 Arial;letter-spacing:-.065em;margin:0}button{color:inherit;background:none;font:inherit;cursor:pointer;border:1px solid #444;padding:10px 16px;border-radius:30px}button:hover,button:focus-visible{color:#bfff77;border-color:currentColor}section{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#292929;border:1px solid #292929}article{min-width:0;background:#050505;cursor:zoom-in}canvas{display:block;width:100%;aspect-ratio:1;height:auto} .caption{padding:0 22px 22px;color:#888}.caption b{color:white;font:400 19px Arial;letter-spacing:-.04em;margin-right:auto}article:hover .caption span,article:hover .caption i{color:#bfff77}i{font:20px Arial}footer{padding:20px 0;color:#999}section.focus{display:block}section.focus article{cursor:zoom-out}section.focus canvas{max-width:min(100%,75vh);margin:auto}header div{display:flex;gap:8px}@media(max-width:950px){section{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){section{grid-template-columns:1fr}header{padding:22px 0}button{padding:8px 10px}footer{align-items:start;flex-direction:column}}
+</style>
+<main><header><h1>Ink Studies</h1><div><button id="ink">Color</button><button id="play">Pause</button></div></header>
+<section></section><footer><span id="hint">Select a texture to enlarge it</span><nav><button id="prev">←</button><span id="count">01 — 06</span><button id="next">→</button></nav></footer></main>
+<script>
+const {sin,cos,PI,hypot,floor,max,min,abs}=Math,T=2*PI
+const grid=document.querySelector('section'),get=id=>document.getElementById(id)
+let selected=-1,running=!matchMedia('(prefers-reduced-motion: reduce)').matches,color=false,time=0
+const names=['Filament','Echo print','Selvedge','Dry brush','Sound cut','Frost']
+const inks=['#9afad1','#ff976c','#a4baff','#ecff85','#faa6e4','#74d8ff']
+const items=names.map((name,i)=>{
+ const el=document.createElement('article')
+ el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label',name)
+ el.innerHTML='<canvas width="756" height="756"></canvas><div class="caption"><span>0'+(i+1)+'</span><b>'+name+'</b><i>↗</i></div>'
+ grid.append(el)
+ const c=el.firstChild.getContext('2d')
+ c.scale(1.5,1.5)
+ const obj={el,c,i,x:0,y:0,dx:0,dy:0}
+ el.onclick=()=>focusOn(selected===i?-1:i)
+ el.onkeydown=e=>{if(e.key==='Enter')el.click()}
+ el.onpointermove=e=>{const rect=el.getBoundingClientRect();obj.dx=(e.clientX-rect.left)/rect.width-.5;obj.dy=(e.clientY-rect.top)/rect.height-.5}
+ el.onpointerleave=()=>obj.dx=obj.dy=0
+ return obj
+})
+// A shared curved stroke isolates the differences in how each texture deposits ink.
+function noise(n){return abs(sin(n*147.27+93.43)*47325.67)%1}
+function draw(o){
+ const {c,i}=o,t=time*.52
+ o.x+=(o.dx-o.x)*.12;o.y+=(o.dy-o.y)*.12
+ c.clearRect(0,0,504,504)
+ c.save()
+ c.translate(252,252)
+ c.rotate(-.57+o.x*.27)
+ c.strokeStyle=c.fillStyle=color?inks[i]:'#fafafa'
+ function point(u,v){
+  const a=u*PI
+  const w=83*Math.pow(max(0,sin(a)),.8)*(.76+.23*cos(3*a-t))
+  const y=58*sin(2*a-.45+t*.38)+o.y*55*sin(a)
+  return [390*(u-.5)+v*w*.32*cos(2*a+t*.5),y+w*v+10*sin(4*a+t+v)*sin(a)]
+ }
+ function line(points,width,alpha){
+  c.globalAlpha=min(1,max(0,alpha));c.lineWidth=width;c.beginPath()
+  for(const [x,y] of points)c.lineTo(x,y)
+  c.stroke()
+ }
+ function thread(v,start,end,width,opacity,offset=0,jitter=0){
+  const pts=[]
+  for(let k=0;k<=90;k++){
+   const u=start+(end-start)*k/90
+   const [x,y]=point(u,v)
+   pts.push([x,y+offset+(noise(k+v*234)-.5)*jitter])
+  }
+  line(pts,width,opacity)
+ }
+ if(i===0){
+  for(let n=0;n<92;n++){
+   const v=n/46-1
+   thread(v+.13*sin(v*6+t),0,1,.65+.6*noise(n),.22+.7*noise(n+62))
+  }
+ }else if(i===1){
+  for(let n=0;n<15;n++){
+   const v=n/7-1
+   thread(v,0,1,5,.13,3)
+   thread(v,0,1,1.3+2.7*(.5+.5*cos(v*5-t)),.95)
+   thread(v,0,1,.6,.65,-3)
+  }
+ }else if(i===2){
+  for(let n=0;n<50;n++)thread(n/25-1,0,1,.85,.5)
+  for(let j=1;j<90;j++){
+   const u=j/90
+   for(let k=0;k<10;k++){
+    const v=k/5-1
+    line([point(u,v),point(u+.009,v+.09),point(u,v+.18)],1.65,(j+k)%2?.9:.25)
+   }
+  }
+ }else if(i===3){
+  for(let n=0;n<320;n++){
+   const u=noise(n)*.91,v=noise(n+933)*2-1
+   thread(v,u,min(1,u+.02+.38*noise(n+29)),.25+noise(n+13)*2,.2+.72*noise(n+8),v*v*12*sin(n),2)
+  }
+ }else if(i===4){
+  for(let j=1;j<99;j++){
+   const u=j/99,h=.5+.5*sin(27*u-t*2)
+   const [x,y]=point(u,0)
+   const size=(point(u,1)[1]-y)*(.68+.26*h+.19*noise(j))
+   c.globalAlpha=.45+.55*h
+   c.beginPath();c.ellipse(x,y,1.45,max(.3,size),.14*sin(7*u+t),0,2*PI);c.fill()
+  }
+ }else{
+  for(let n=0;n<105;n++){
+   const u=n/108,v=.22*sin(u*12+t)
+   for(const side of [-1,1]){
+    const tip=side*(.45+.55*noise(n+side*397))
+    line([point(u,v),point(u+.026,tip)],1.1,.82)
+    for(let j=1;j<9;j++){
+     const a=j/10,b=v+(tip-v)*a
+     line([point(u+.026*a,b),point(u+.026*a+.036*(1-a),b+side*.08)],.72,.75)
+    }
+   }
+  }
+  thread(0,0,1,1,.85)
+ }
+ c.restore()
+}
+function focusOn(i){
+ selected=i;grid.classList.toggle('focus',i>=0)
+ items.forEach(({el,i:j})=>{el.hidden=i>=0&&i!==j;el.querySelector('i').textContent=i<0?'↗':'×'})
+ get('count').textContent=i<0?'01 — 06':'0'+(i+1)+' / 06'
+ get('hint').textContent=i<0?'Select a texture to enlarge it':'Select again or press Esc to return'
+ if(i>=0){draw(items[i]);window.scrollTo(0,0)}
+ else items.forEach(draw)
+}
+function step(d){focusOn(selected<0?(d>0?0:5):(selected+d+6)%6)}
+get('prev').onclick=()=>step(-1);get('next').onclick=()=>step(1)
+get('ink').onclick=()=>{color=!color;get('ink').textContent=color?'Mono':'Color';items.forEach(draw)}
+function label(){get('play').textContent=running?'Pause':'Play'}
+get('play').onclick=()=>{running=!running;label()};label()
+window.onkeydown=e=>{if(e.key==='Escape')focusOn(-1);if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}
+let last=0
+function frame(now){
+ requestAnimationFrame(frame)
+ if(now-last<48)return
+ if(running)time+=min(100,now-last)/1000
+ last=now
+ for(const o of items){
+ if(o.el.hidden)continue
+ const rect=o.el.getBoundingClientRect()
+ if(rect.bottom>=0&&rect.top<innerHeight&&(running||!o.done)){draw(o);o.done=true}
+ }
+}
+frame(100)
+</script></html>

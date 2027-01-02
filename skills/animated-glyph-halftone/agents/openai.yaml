@@ -1,0 +1,4 @@
+interface:
+  display_name: "Animated Glyph Halftone"
+  short_description: "Design animated halftones and original mark textures"
+  default_prompt: "Use $animated-glyph-halftone to build an interactive study of original animated textures on one silhouette."

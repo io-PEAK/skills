@@ -100,6 +100,21 @@ npx skills add io-PEAK/skills --skill pixel-art-motion
 
 <h2>
   <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/icons/animated-glyph-halftone-dark.svg">
+    <img src="docs/icons/animated-glyph-halftone-light.svg" width="332" alt="Animated Glyph Halftone">
+  </picture>
+</h2>
+
+Animated halftones for lettering, icons and 3D forms. Match a reference or invent new textures with woven strokes, branching lines and shifting patterns. Includes two interactive HTML galleries.
+
+<a href="skills/animated-glyph-halftone/SKILL.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/skill-dark.svg"><img src="docs/icons/skill-light.svg" width="128" alt="Read the skill"></picture></a>
+
+```sh
+npx skills add io-PEAK/skills --skill animated-glyph-halftone
+```
+
+<h2>
+  <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/icons/engineering-judgment-dark.svg">
     <img src="docs/icons/engineering-judgment-light.svg" width="332" alt="Engineering Judgment">
   </picture>

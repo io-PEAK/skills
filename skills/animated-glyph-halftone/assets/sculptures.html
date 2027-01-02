@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glyph Studies — Six moving sculptures</title>
+<style>
+*{box-sizing:border-box}body{background:#050505;color:#fafafa;margin:0;font:12px monospace}main{max-width:1600px;margin:auto;padding:0 4vw 40px}header,footer,.caption,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:32px 0}h1{font:500 clamp(32px,4vw,64px)/1 Arial;letter-spacing:-.065em;margin:0}button{color:inherit;background:none;font:inherit;cursor:pointer;border:1px solid #444;padding:10px 16px;border-radius:30px}button:hover,button:focus-visible{color:#bfff77;border-color:currentColor}section{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#292929;border:1px solid #292929}article{min-width:0;background:#050505;cursor:zoom-in}canvas{display:block;width:100%;aspect-ratio:1;height:auto} .caption{padding:0 22px 22px;color:#888}.caption b{color:white;font:400 19px Arial;letter-spacing:-.04em;margin-right:auto}article:hover .caption span,article:hover .caption i{color:#bfff77}i{font:20px Arial}footer{padding:20px 0;color:#999}section.focus{display:block}section.focus article{cursor:zoom-out}section.focus canvas{max-width:min(100%,75vh);margin:auto}header div{display:flex;gap:8px}@media(max-width:950px){section{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){section{grid-template-columns:1fr}header{padding:22px 0}button{padding:8px 10px}footer{align-items:start;flex-direction:column}}
+</style>
+<main><header><h1>Glyph Studies</h1><div><button id="ink">Color</button><button id="play">Pause</button></div></header>
+<section></section><footer><span id="hint">Select a form to enlarge it</span><nav><button id="prev">←</button><span id="count">01 — 06</span><button id="next">→</button></nav></footer></main>
+<script>
+const {sin,cos,PI,hypot,floor,max,min,abs}=Math,T=2*PI
+const grid=document.querySelector('section'),get=id=>document.getElementById(id)
+let selected=-1,running=!matchMedia('(prefers-reduced-motion: reduce)').matches,color=false,time=0
+const names=['Slipstream','Bloom','Relay','Fold','Tidal shell','Interlock']
+const inks=['#9afad1','#ff976c','#a4baff','#ecff85','#faa6e4','#74d8ff']
+function surface(i,u,v,t){
+ let r,a,b,q
+ switch(i){
+ case 0: // half-twisted ribbon
+ a=.42*(v/PI-1);b=u/2+t*.23;r=.95+a*cos(b)
+ return [r*cos(u),r*sin(u),a*sin(b)+.26*sin(3*u+t*.4)]
+ case 1:
+ r=.87+.28*cos(6*u+t*.36)+.24*cos(v)
+ return [r*cos(u),r*sin(u),.28*sin(v)+.27*sin(6*u+t*.36)]
+ case 2: // helicoidal fins
+ q=floor(v*2/PI);a=v*2/PI-q;b=u*.72+q*PI/2+t*.16;r=.26+.76*a
+ return [r*cos(b),r*sin(b),.31*(u-PI)+.13*sin(a*PI)]
+ case 3:
+ a=u/PI-1;b=v/PI-1
+ return [a,b,.34*sin(a*5+t*.48)+.48*a*b+.16*cos(b*5)]
+ case 4:
+ a=.16+u*.145;b=2.4*u;r=a*(.86+.46*cos(v))
+ return [r*cos(b),r*sin(b),a*.53*sin(v)+.12*(u-PI)]
+ case 5:
+ a=.53*(sin(u)+2*sin(2*u));b=.53*(cos(u)-2*cos(2*u))
+ return [.84*a+.22*cos(v)*cos(3*u),.84*b+.22*cos(v)*sin(3*u),-.46*sin(3*u)+.22*sin(v)]
+ }
+}
+const N=63
+const items=names.map((name,i)=>{
+ const el=document.createElement('article')
+ el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label',name)
+ el.innerHTML='<canvas width="756" height="756"></canvas><div class="caption"><span>0'+(i+1)+'</span><b>'+name+'</b><i>↗</i></div>'
+ grid.append(el)
+ const c=el.firstChild.getContext('2d')
+ c.scale(12,12)
+ const obj={el,c,i,depth:new Float32Array(N*N),x:0,y:0,dx:0,dy:0}
+ el.onclick=()=>focusOn(selected===i?-1:i)
+ el.onkeydown=e=>{if(e.key==='Enter')el.click()}
+ el.onpointermove=e=>{const rect=el.getBoundingClientRect();obj.dx=(e.clientX-rect.left)/rect.width-.5;obj.dy=(e.clientY-rect.top)/rect.height-.5}
+ el.onpointerleave=()=>obj.dx=obj.dy=0
+ return obj
+})
+function draw(o){
+ const {c,i,depth}=o,t=time
+ o.x+=(o.dx-o.x)*.1;o.y+=(o.dy-o.y)*.1
+ const tilt=[.85,.54,1.18,.92,.65,.47][i]+.21*sin(t*.26)+o.y
+ const spin=.4+i+t*.13+o.x,ca=cos(tilt),sa=sin(tilt),cb=cos(spin),sb=sin(spin)
+ depth.fill(-100)
+ const scale=[18,18,18,17,17,16][i]
+ for(let j=0;j<=208;j++)for(let k=0;k<=80;k++){
+ const [x,y,z]=surface(i,T*j/208,T*k/80,t)
+ const a=x*cb-y*sb,b=x*sb+y*cb
+ const col=floor(N/2+scale*a),row=floor(N/2+scale*(b*ca-z*sa))
+ if(col<1||col>=N-1||row<1||row>=N-1)continue
+ const n=row*N+col
+ depth[n]=max(depth[n],b*sa+z*ca)
+ }
+ c.clearRect(0,0,N,N)
+ c.strokeStyle=c.fillStyle=color?inks[i]:'#fff'
+ for(let n=0;n<depth.length;n++){
+ const z=depth[n];if(z===-100)continue
+ const x=n%N+.5,y=floor(n/N)+.5
+ const slope=(depth[n-1]-depth[n+1]+depth[n-N]-depth[n+N])*2
+ const light=.49+.23*z+.19*sin(x*.21+y*.12+t*.75)+min(.25,max(-.25,slope))
+ const r=min(.435,max(.048,light*.52))
+ const mark=abs(sin(n*41.37+floor(t*.8+n%13*.1)*13.7)*1432)%1
+ c.globalAlpha=min(1,max(.23,.65+light))
+ c.lineWidth=max(.07,r*.36)
+ if(mark<.66)c.fillRect(x-r,y-r,r*2,r*2)
+ else{c.beginPath();if(mark<.84)c.arc(x,y,r*.86,0,T);else{c.moveTo(x-r,y-r);c.lineTo(x+r,y+r)}c.stroke()}
+ }
+}
+function focusOn(i){
+ selected=i;grid.classList.toggle('focus',i>=0)
+ items.forEach(({el,i:j})=>{el.hidden=i>=0&&i!==j;el.querySelector('i').textContent=i<0?'↗':'×'})
+ get('count').textContent=i<0?'01 — 06':'0'+(i+1)+' / 06'
+ get('hint').textContent=i<0?'Select a form to enlarge it':'Select again or press Esc to return'
+ if(i>=0){draw(items[i]);window.scrollTo(0,0)}
+ else items.forEach(draw)
+}
+function step(d){focusOn(selected<0?(d>0?0:5):(selected+d+6)%6)}
+get('prev').onclick=()=>step(-1);get('next').onclick=()=>step(1)
+get('ink').onclick=()=>{color=!color;get('ink').textContent=color?'Mono':'Color';items.forEach(draw)}
+function label(){get('play').textContent=running?'Pause':'Play'}
+get('play').onclick=()=>{running=!running;label()};label()
+window.onkeydown=e=>{if(e.key==='Escape')focusOn(-1);if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}
+let last=0
+function frame(now){
+ requestAnimationFrame(frame)
+ if(now-last<48)return
+ if(running)time+=min(100,now-last)/1000
+ last=now
+ for(const o of items){
+ if(o.el.hidden)continue
+ const rect=o.el.getBoundingClientRect()
+ if(rect.bottom>=0&&rect.top<innerHeight&&(running||!o.done)){draw(o);o.done=true}
+ }
+}
+frame(100)
+</script></html>
